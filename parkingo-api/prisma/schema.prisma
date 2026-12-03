@@ -71,6 +71,15 @@ model User {
   termsAccepted   Boolean   @default(false)
   termsAcceptedAt DateTime?
 
+  // Bloqueo temporal por intentos fallidos (Account Lockout independiente de IP)
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  firstFailedLoginAt  DateTime? @map("first_failed_login_at")
+  lockedUntil         DateTime? @map("locked_until")
+
+  // Segundo factor de autenticación (2FA TOTP para administradores)
+  twoFactorEnabled Boolean @default(false) @map("two_factor_enabled")
+  twoFactorSecret  String? @map("two_factor_secret")
+
   verificationTokens    EmailVerificationToken[]
   verificationDocuments UserVerificationDocument[]
   calificaciones        Calificacion[]

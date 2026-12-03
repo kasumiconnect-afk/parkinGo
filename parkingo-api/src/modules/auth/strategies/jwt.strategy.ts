@@ -10,11 +10,13 @@ interface JwtPayload {
   email: string;
   roleId: string;
   roleName?: string;
+  scope?: string;
 }
 
 interface CachedAuthContext {
   roleName: string;
   status: string;
+  isVerified: boolean;
   expiresAt: number;
 }
 
@@ -37,17 +39,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
+    // Bloquear tokens temporales de desafío 2FA en endpoints protegidos
+    if (payload.scope === '2FA_PENDING') {
+      throw new UnauthorizedException('Debes completar la verificación de segundo factor (2FA) para acceder.');
+    }
+
     const cacheKey = `${payload.sub}:${payload.roleId}`;
     const now = Date.now();
     const cached = this.authCache.get(cacheKey);
 
     let roleName = cached && cached.expiresAt > now ? cached.roleName : undefined;
     let userStatus = cached && cached.expiresAt > now ? cached.status : undefined;
+    let isVerified = cached && cached.expiresAt > now ? cached.isVerified : undefined;
 
-    if (!roleName || !userStatus) {
+    if (!roleName || !userStatus || isVerified === undefined) {
       try {
         const user = await this.usuarioRepository.findById(payload.sub);
         userStatus = user.status;
+        isVerified = user.isVerified;
         roleName = user.role?.name || payload.roleName;
       } catch {
         throw new UnauthorizedException('El usuario de la sesión ya no existe.');
@@ -62,12 +71,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       this.authCache.set(cacheKey, {
         roleName,
         status: userStatus,
+        isVerified,
         expiresAt: now + AUTH_CACHE_TTL_MS,
       });
     }
 
-    if (userStatus === 'SUSPENDED' || userStatus === 'INACTIVE' || userStatus === 'DELETED') {
-      throw new UnauthorizedException('La cuenta del usuario se encuentra inactiva o suspendida.');
+    if (!isVerified) {
+      throw new UnauthorizedException('Debes verificar tu correo electrónico para acceder.');
+    }
+
+    if (userStatus !== 'ACTIVE') {
+      throw new UnauthorizedException('La cuenta del usuario no se encuentra activa.');
     }
 
     return { 

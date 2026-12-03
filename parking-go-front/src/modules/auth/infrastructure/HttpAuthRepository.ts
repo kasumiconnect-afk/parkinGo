@@ -15,7 +15,9 @@ export class HttpAuthRepository implements AuthRepository {
             });
 
             const data = response.data.data;
-            const domainUser = AuthMapper.loginResponseToDomain(data);
+            const domainUser = AuthMapper.loginResponseToDomain(data, {
+                requiresDocumentReview: response.data.requiresDocumentReview,
+            });
 
             if (data.token) {
                 localStorage.setItem('parkingo_token', data.token);
@@ -82,7 +84,9 @@ export class HttpAuthRepository implements AuthRepository {
             });
 
             const data = response.data.data;
-            const domainUser = AuthMapper.loginResponseToDomain(data);
+            const domainUser = AuthMapper.loginResponseToDomain(data, {
+                requiresDocumentReview: response.data.requiresDocumentReview,
+            });
 
             if (data.token) {
                 localStorage.setItem('parkingo_token', data.token);

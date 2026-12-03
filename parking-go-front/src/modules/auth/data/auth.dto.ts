@@ -4,6 +4,7 @@ export interface ApiResponse<T> {
     success: boolean;
     message: string;
     requiresVerification?: boolean;
+    requiresDocumentReview?: boolean;
     data: T;
 }
 
@@ -22,11 +23,13 @@ export interface ApiUserData {
     ci?: string;
     gender?: string;
     phone?: string;
+    birthDate?: string | null;
+    status?: string;
     isVerified?: boolean;
 }
 
 export interface LoginResponseData {
-    token: string;
+    token?: string;
     user: ApiUserData;
 }
 

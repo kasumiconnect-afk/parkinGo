@@ -9,7 +9,13 @@ import { LoginAuthAction } from './actions/login-auth.action.js';
 import { RegisterAuthAction } from './actions/register-auth.action.js';
 import { ResendOtpAuthAction } from './actions/resend-otp-auth.action.js';
 import { VerifyOtpAuthAction } from './actions/verify-otp-auth.action.js';
+import { SetupTwoFactorAuthAction } from './actions/setup-two-factor-auth.action.js';
+import { EnableTwoFactorAuthAction } from './actions/enable-two-factor-auth.action.js';
+import { VerifyTwoFactorLoginAction } from './actions/verify-two-factor-login.action.js';
+import { DisableTwoFactorAuthAction } from './actions/disable-two-factor-auth.action.js';
 import { AuthController } from './controllers/auth.controller.js';
+import { LoginLockoutService } from './services/login-lockout.service.js';
+import { TotpService } from './services/totp.service.js';
 import { EmailVerificationTokenRepository } from './repositories/email-verification-token.repository.js';
 import { PrismaEmailVerificationTokenRepository } from './repositories/prisma-email-verification-token.repository.js';
 import { PrismaVerificationDocumentRepository } from './repositories/prisma-verification-document.repository.js';
@@ -41,6 +47,12 @@ import { UserVerificationStrategyResolver } from './strategies/verification/user
         LoginAuthAction,
         VerifyOtpAuthAction,
         ResendOtpAuthAction,
+        SetupTwoFactorAuthAction,
+        EnableTwoFactorAuthAction,
+        VerifyTwoFactorLoginAction,
+        DisableTwoFactorAuthAction,
+        LoginLockoutService,
+        TotpService,
         StandardDriverStrategy,
         DocumentedPartnerStrategy,
         UserVerificationStrategyResolver,

@@ -42,11 +42,16 @@ export class AuthMapper {
     }
 
     /**
-     * Convierte la respuesta del Login de la API a la entidad de Dominio User
+     * Convierte la respuesta del Login o Verificación OTP de la API a la entidad de Dominio User
      */
-    static loginResponseToDomain(data: LoginResponseData): User {
+    static loginResponseToDomain(
+        data: LoginResponseData,
+        options?: { requiresDocumentReview?: boolean }
+    ): User {
         const { user, token } = data;
         const fullname = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim();
+        const isPendingApproval =
+            Boolean(options?.requiresDocumentReview) || user.status === 'PENDING_APPROVAL';
 
         return {
             id: user.id,
@@ -59,8 +64,12 @@ export class AuthMapper {
             ci: user.ci,
             gender: user.gender,
             phone: user.phone,
+            birthDate: user.birthDate ? user.birthDate.split('T')[0] : undefined,
+            status: user.status,
+            isVerified: user.isVerified ?? true,
+            requiresDocumentReview: isPendingApproval,
             token,
-            isLoggedIn: true,
+            isLoggedIn: Boolean(token),
         };
     }
 

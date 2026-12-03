@@ -94,7 +94,9 @@ export const AuthPage = () => {
                     </div>
 
                     {activeTab === 'login' && <LoginForm />}
-                    {activeTab === 'register' && <RegisterForm />}
+                    {activeTab === 'register' && (
+                        <RegisterForm onSwitchToLogin={() => setActiveTab('login')} />
+                    )}
 
                     <div className="auth-card-footer">
                         Al ingresar o registrarte en ParkinGo, aceptas nuestros<br />

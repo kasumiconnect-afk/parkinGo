@@ -88,6 +88,7 @@ export class CreateUsuarioAction {
 
         const createdUser = await this.usuarioRepository.create({
             ...dto,
+            birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined,
             password: hashedPassword,
             createdById,
             isVerified: true, // Usuarios creados administrativamente nacen verificados

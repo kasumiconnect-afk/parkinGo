@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MinLength, MaxLength } from "class-validator";
+import { IsDateString, IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MinLength, MaxLength } from "class-validator";
 import { UserGender, UserStatus } from "../entities/usuario.entity.js";
 
 export class CreateUsuarioDto {
@@ -112,10 +112,11 @@ export class CreateUsuarioDto {
     photoUrl?: string;
 
     @ApiPropertyOptional({
-        description: 'Fecha de nacimiento del usuario',
-        example: '1995-08-20T00:00:00.000Z',
+        description: 'Fecha de nacimiento del usuario en formato YYYY-MM-DD',
+        example: '1995-08-20',
         type: String,
     })
     @IsOptional()
-    birthDate?: Date;
+    @IsDateString({}, { message: 'La fecha de nacimiento debe ser una fecha válida (YYYY-MM-DD)' })
+    birthDate?: string;
 }

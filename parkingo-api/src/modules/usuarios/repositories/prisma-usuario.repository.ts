@@ -80,7 +80,26 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
 
     async update(id: string, data: Partial<UsuarioEntity>): Promise<UsuarioEntity> {
         try {
-            const { email, password, isVerified, status, photoUrl, firstName, lastName, gender, ci, phone, roleId, termsAccepted, termsAcceptedAt } = data;
+            const {
+                email,
+                password,
+                isVerified,
+                status,
+                photoUrl,
+                firstName,
+                lastName,
+                gender,
+                ci,
+                phone,
+                roleId,
+                termsAccepted,
+                termsAcceptedAt,
+                failedLoginAttempts,
+                firstFailedLoginAt,
+                lockedUntil,
+                twoFactorEnabled,
+                twoFactorSecret,
+            } = data;
 
             const user = await this.prisma.user.update({
                 where: { id },
@@ -98,6 +117,11 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
                     roleId,
                     termsAccepted,
                     termsAcceptedAt,
+                    failedLoginAttempts,
+                    firstFailedLoginAt,
+                    lockedUntil,
+                    twoFactorEnabled,
+                    twoFactorSecret,
                     birthDate: data.birthDate ? new Date(data.birthDate) : undefined,
                 },
                 include: { role: true, verificationDocuments: true }

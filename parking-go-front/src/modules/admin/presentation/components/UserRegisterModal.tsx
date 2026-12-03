@@ -17,6 +17,7 @@ export const UserRegisterModal = ({ isOpen, onClose, roles, onSubmit }: UserRegi
     const [password, setPassword] = useState('');
     const [ci, setCi] = useState('');
     const [phone, setPhone] = useState('');
+    const [birthDate, setBirthDate] = useState('');
     const [roleId, setRoleId] = useState(roles[0]?.id || '');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -39,7 +40,8 @@ export const UserRegisterModal = ({ isOpen, onClose, roles, onSubmit }: UserRegi
                 email,
                 password: password || 'Password123!',
                 ci,
-                phone,
+                phone: phone.trim() || undefined,
+                birthDate: birthDate || undefined,
                 roleId,
             });
             onClose();
@@ -199,11 +201,24 @@ export const UserRegisterModal = ({ isOpen, onClose, roles, onSubmit }: UserRegi
                             <input
                                 type="password"
                                 value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
                                 placeholder="Por defecto: Password123!"
                                 style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none' }}
                             />
                         </div>
+                    </div>
+
+                    <div style={{ marginBottom: '1.25rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#334155', marginBottom: '0.25rem' }}>
+                            Fecha de Nacimiento
+                        </label>
+                        <input
+                            type="date"
+                            value={birthDate}
+                            max={new Date().toISOString().split('T')[0]}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBirthDate(e.target.value)}
+                            style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none' }}
+                        />
                     </div>
 
                     {/* Footer Buttons */}
