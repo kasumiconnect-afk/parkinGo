@@ -4,6 +4,10 @@ import { RegisterAuthAction } from '../actions/register-auth.action.js';
 import { LoginAuthAction } from '../actions/login-auth.action.js';
 import { VerifyOtpAuthAction } from '../actions/verify-otp-auth.action.js';
 import { ResendOtpAuthAction } from '../actions/resend-otp-auth.action.js';
+import { SetupTwoFactorAuthAction } from '../actions/setup-two-factor-auth.action.js';
+import { EnableTwoFactorAuthAction } from '../actions/enable-two-factor-auth.action.js';
+import { VerifyTwoFactorLoginAction } from '../actions/verify-two-factor-login.action.js';
+import { DisableTwoFactorAuthAction } from '../actions/disable-two-factor-auth.action.js';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -16,6 +20,10 @@ describe('AuthController', () => {
         { provide: LoginAuthAction, useValue: {} },
         { provide: VerifyOtpAuthAction, useValue: {} },
         { provide: ResendOtpAuthAction, useValue: {} },
+        { provide: SetupTwoFactorAuthAction, useValue: {} },
+        { provide: EnableTwoFactorAuthAction, useValue: {} },
+        { provide: VerifyTwoFactorLoginAction, useValue: {} },
+        { provide: DisableTwoFactorAuthAction, useValue: {} },
       ],
     }).compile();
 

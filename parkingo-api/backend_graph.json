@@ -2,7 +2,7 @@
   "$schema": "parkingo-backend-architecture-graph",
   "version": "1.0.0",
   "description": "Grafo de arquitectura y dependencias de parkingo-api para navegación y cambios quirúrgicos sin sobrecosto de tokens.",
-  "lastUpdated": "2026-11-25",
+  "lastUpdated": "2026-12-02",
   "meta": {
     "framework": "NestJS",
     "orm": "Prisma",
@@ -41,7 +41,7 @@
               "path": "/login",
               "action": "LoginAuthAction",
               "dtoIn": "LoginAuthDto",
-              "summary": "Iniciar sesión y obtener tokens JWT"
+              "summary": "Iniciar sesión exigiendo correo verificado, cuenta activa, lockout por cuenta y desafío 2FA si está habilitado"
             },
             {
               "method": "POST",
@@ -55,7 +55,7 @@
               "path": "/verify-otp",
               "action": "VerifyOtpAuthAction",
               "dtoIn": "VerifyOtpDto",
-              "summary": "Verificación de código OTP de 6 dígitos y activación de cuenta"
+              "summary": "Verificación de código OTP de 6 dígitos (rechaza cuentas ya verificadas y no emite JWT en PENDING_APPROVAL)"
             },
             {
               "method": "POST",
@@ -63,6 +63,36 @@
               "action": "ResendOtpAuthAction",
               "dtoIn": "ResendOtpDto",
               "summary": "Reenvío de nuevo código OTP con cooldown de 60 segundos"
+            },
+            {
+              "method": "POST",
+              "path": "/2fa/setup",
+              "action": "SetupTwoFactorAuthAction",
+              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "summary": "Generar secreto TOTP cifrado y QR para activar 2FA en cuentas administrativas"
+            },
+            {
+              "method": "POST",
+              "path": "/2fa/enable",
+              "action": "EnableTwoFactorAuthAction",
+              "dtoIn": "EnableTwoFactorDto",
+              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "summary": "Validar código TOTP de 6 dígitos y habilitar 2FA obligatorio en la cuenta administrativa"
+            },
+            {
+              "method": "POST",
+              "path": "/2fa/verify",
+              "action": "VerifyTwoFactorLoginAction",
+              "dtoIn": "VerifyTwoFactorLoginDto",
+              "summary": "Completar login administrativo validando challengeToken (2FA_PENDING) y código TOTP"
+            },
+            {
+              "method": "POST",
+              "path": "/2fa/disable",
+              "action": "DisableTwoFactorAuthAction",
+              "dtoIn": "DisableTwoFactorDto",
+              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "summary": "Deshabilitar 2FA en cuenta administrativa exigiendo contraseña actual y código TOTP"
             }
           ]
         }
@@ -73,7 +103,8 @@
           "dtoIn": "src/modules/auth/dto/login-auth.dto.ts",
           "dependsOn": [
             "UsuarioRepository",
-            "JwtService"
+            "JwtService",
+            "LoginLockoutService"
           ]
         },
         "RegisterAuthAction": {
@@ -104,8 +135,45 @@
             "EmailVerificationTokenRepository",
             "MailerService"
           ]
+        },
+        "SetupTwoFactorAuthAction": {
+          "file": "src/modules/auth/actions/setup-two-factor-auth.action.ts",
+          "dependsOn": [
+            "UsuarioRepository",
+            "TotpService"
+          ]
+        },
+        "EnableTwoFactorAuthAction": {
+          "file": "src/modules/auth/actions/enable-two-factor-auth.action.ts",
+          "dtoIn": "src/modules/auth/dto/enable-two-factor.dto.ts",
+          "dependsOn": [
+            "UsuarioRepository",
+            "TotpService"
+          ]
+        },
+        "VerifyTwoFactorLoginAction": {
+          "file": "src/modules/auth/actions/verify-two-factor-login.action.ts",
+          "dtoIn": "src/modules/auth/dto/verify-two-factor-login.dto.ts",
+          "dependsOn": [
+            "UsuarioRepository",
+            "JwtService",
+            "TotpService",
+            "LoginLockoutService"
+          ]
+        },
+        "DisableTwoFactorAuthAction": {
+          "file": "src/modules/auth/actions/disable-two-factor-auth.action.ts",
+          "dtoIn": "src/modules/auth/dto/disable-two-factor.dto.ts",
+          "dependsOn": [
+            "UsuarioRepository",
+            "TotpService"
+          ]
         }
       },
+      "services": [
+        "src/modules/auth/services/login-lockout.service.ts",
+        "src/modules/auth/services/totp.service.ts"
+      ],
       "guards": [
         "src/modules/auth/guards/jwt-auth.guard.ts",
         "src/modules/auth/guards/roles.guard.ts"

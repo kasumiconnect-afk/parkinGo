@@ -36,6 +36,15 @@ export class UsuarioEntity {
     termsAccepted?: boolean;
     termsAcceptedAt?: Date;
 
+    // Bloqueo temporal por intentos fallidos
+    failedLoginAttempts?: number;
+    firstFailedLoginAt?: Date | null;
+    lockedUntil?: Date | null;
+
+    // Segundo factor de autenticación (2FA TOTP)
+    twoFactorEnabled?: boolean;
+    twoFactorSecret?: string | null;
+
     verificationDocuments?: any[];
 
     createdAt: Date;

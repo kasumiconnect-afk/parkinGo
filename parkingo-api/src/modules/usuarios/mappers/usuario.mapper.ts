@@ -24,6 +24,11 @@ export class UsuarioMapper {
             createdById: prismaUser.createdById,
             termsAccepted: prismaUser.termsAccepted,
             termsAcceptedAt: prismaUser.termsAcceptedAt,
+            failedLoginAttempts: prismaUser.failedLoginAttempts ?? 0,
+            firstFailedLoginAt: prismaUser.firstFailedLoginAt ?? null,
+            lockedUntil: prismaUser.lockedUntil ?? null,
+            twoFactorEnabled: prismaUser.twoFactorEnabled ?? false,
+            twoFactorSecret: prismaUser.twoFactorSecret ?? null,
             verificationDocuments: prismaUser.verificationDocuments,
         });
     }
@@ -45,12 +50,25 @@ export class UsuarioMapper {
             roleId: user.roleId,
             role: user.role ? RoleMapper.toEntity(user.role) : undefined,
             createdById: user.createdById,
+            twoFactorEnabled: user.twoFactorEnabled ?? false,
         };
     }
 
-    // Opcional: un método para ocultar la contraseña antes de enviar al frontend
-    static toResponse(entity: UsuarioEntity): Omit<UsuarioEntity, 'password'> {
-        const { password, ...userWithoutPassword } = entity;
-        return userWithoutPassword;
+    // Oculta credenciales y secretos internos de seguridad antes de enviar al frontend
+    static toResponse(
+        entity: UsuarioEntity,
+    ): Omit<
+        UsuarioEntity,
+        'password' | 'twoFactorSecret' | 'failedLoginAttempts' | 'firstFailedLoginAt' | 'lockedUntil'
+    > {
+        const {
+            password: _password,
+            twoFactorSecret: _twoFactorSecret,
+            failedLoginAttempts: _failedLoginAttempts,
+            firstFailedLoginAt: _firstFailedLoginAt,
+            lockedUntil: _lockedUntil,
+            ...safeUser
+        } = entity;
+        return safeUser;
     }
 }

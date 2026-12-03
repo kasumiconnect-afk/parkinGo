@@ -67,8 +67,13 @@ export const useAuth = () => {
             const user = await authRepository.verifyOtp(email, code);
             if (user.token) {
                 loginState(user, user.token);
+                setSuccess('¡Correo verificado con éxito! Redirigiendo a tu panel...');
+            } else {
+                const pendingMessage =
+                    '¡Correo verificado con éxito! Tu cuenta está siendo revisada por un administrador. Una vez aprobada, se te permitirá el acceso.';
+                setSuccess(pendingMessage);
+                showToast.success(pendingMessage, 'Cuenta en revisión');
             }
-            setSuccess('¡Correo verificado con éxito! Redirigiendo a tu panel...');
             return user;
         } catch (err: unknown) {
             const e = err as Error;

@@ -28,6 +28,8 @@ async function main() {
         update: {
             password: hashedPassword, // Actualiza la contraseña por si se olvidó
             roleId: role.id,
+            isVerified: true,
+            status: 'ACTIVE',
         },
         create: {
             email,
@@ -36,7 +38,8 @@ async function main() {
             lastName: 'Admin',
             ci: '0000000',
             roleId: role.id,
-            status: 'ACTIVE'
+            status: 'ACTIVE',
+            isVerified: true,
         }
     });
 

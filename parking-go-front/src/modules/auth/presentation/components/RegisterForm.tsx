@@ -6,7 +6,11 @@ import { EmailOtpModal } from './EmailOtpModal';
 import { TermsModal } from './TermsModal';
 import { getDefaultDashboardRoute } from '../../domain/roleRouting';
 
-export const RegisterForm = () => {
+interface RegisterFormProps {
+    onSwitchToLogin?: () => void;
+}
+
+export const RegisterForm = ({ onSwitchToLogin }: RegisterFormProps) => {
     const [fullname, setFullname] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -29,6 +33,7 @@ export const RegisterForm = () => {
     const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
     const [registeredEmail, setRegisteredEmail] = useState('');
     const [otpError, setOtpError] = useState<string | null>(null);
+    const [pendingApprovalInfo, setPendingApprovalInfo] = useState<{ email: string } | null>(null);
 
     const { register, verifyOtp, resendOtp, loading, error, success } = useAuth();
     const navigate = useNavigate();
@@ -104,7 +109,11 @@ export const RegisterForm = () => {
         const verifiedUser = await verifyOtp(registeredEmail, code);
         if (verifiedUser) {
             setIsOtpModalOpen(false);
-            navigate(getDefaultDashboardRoute(verifiedUser.role));
+            if (verifiedUser.token) {
+                navigate(getDefaultDashboardRoute(verifiedUser.role));
+            } else {
+                setPendingApprovalInfo({ email: verifiedUser.email || registeredEmail });
+            }
             return true;
         } else {
             setOtpError(error || 'Código incorrecto o expirado');
@@ -120,6 +129,103 @@ export const RegisterForm = () => {
         }
         return ok;
     };
+
+    if (pendingApprovalInfo) {
+        return (
+            <div
+                className="auth-form-panel active"
+                style={{
+                    textAlign: 'center',
+                    padding: '1.5rem 0.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '1rem',
+                }}
+            >
+                <div
+                    style={{
+                        width: '68px',
+                        height: '68px',
+                        borderRadius: '50%',
+                        background: 'rgba(255, 149, 0, 0.14)',
+                        color: '#D97706',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '2rem',
+                    }}
+                >
+                    <i className="fa-solid fa-user-clock"></i>
+                </div>
+
+                <div>
+                    <h3
+                        style={{
+                            margin: '0 0 0.5rem 0',
+                            color: '#0F2417',
+                            fontSize: '1.35rem',
+                            fontWeight: 700,
+                        }}
+                    >
+                        Cuenta en Verificación Administrativa
+                    </h3>
+                    <p
+                        style={{
+                            margin: 0,
+                            color: '#4B5563',
+                            fontSize: '0.95rem',
+                            lineHeight: 1.55,
+                        }}
+                    >
+                        Hemos verificado tu correo electrónico{' '}
+                        <strong>{pendingApprovalInfo.email}</strong>. Tu documentación está siendo
+                        revisada por un administrador y, una vez aprobada, se habilitará tu acceso
+                        al sistema.
+                    </p>
+                </div>
+
+                <div
+                    style={{
+                        width: '100%',
+                        background: '#F0FDF4',
+                        border: '1px solid #BBF7D0',
+                        borderRadius: '12px',
+                        padding: '0.85rem 1rem',
+                        textAlign: 'left',
+                        fontSize: '0.88rem',
+                        color: '#166534',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.45rem',
+                    }}
+                >
+                    <div>
+                        <i className="fa-solid fa-circle-check" style={{ marginRight: '0.5rem' }}></i>
+                        Correo electrónico confirmado correctamente
+                    </div>
+                    <div style={{ color: '#92400E' }}>
+                        <i className="fa-solid fa-hourglass-half" style={{ marginRight: '0.5rem' }}></i>
+                        Aprobación documental pendiente por el equipo de ParkinGo
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    className="btn-auth-submit"
+                    style={{ width: '100%', marginTop: '0.25rem' }}
+                    onClick={() => {
+                        setPendingApprovalInfo(null);
+                        if (onSwitchToLogin) {
+                            onSwitchToLogin();
+                        }
+                    }}
+                >
+                    <i className="fa-solid fa-right-to-bracket"></i> Ir a Iniciar Sesión
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="auth-form-panel active">

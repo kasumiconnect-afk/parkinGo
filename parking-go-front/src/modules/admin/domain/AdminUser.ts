@@ -22,6 +22,7 @@ export interface AdminUser {
     ci: string;
     gender?: string;
     phone?: string;
+    birthDate?: string | null;
     status: 'ACTIVE' | 'PENDING_APPROVAL' | 'SUSPENDED' | 'INACTIVE' | 'DELETED';
     roleId: string;
     role: {
@@ -43,6 +44,7 @@ export interface CreateAdminUserPayload {
     roleId: string;
     phone?: string;
     gender?: 'M' | 'F' | 'U';
+    birthDate?: string;
 }
 
 export interface UpdateAdminUserPayload {
@@ -54,5 +56,6 @@ export interface UpdateAdminUserPayload {
     roleId?: string;
     phone?: string;
     gender?: 'M' | 'F' | 'U';
+    birthDate?: string;
     status?: 'ACTIVE' | 'PENDING_APPROVAL' | 'SUSPENDED' | 'INACTIVE' | 'DELETED';
 }

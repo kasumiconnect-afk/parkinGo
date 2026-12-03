@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import * as bcrypt from 'bcrypt';
 import { UpdateUsuarioDto } from "../dto/update-usuario.dto.js";
+import { UsuarioEntity } from "../entities/usuario.entity.js";
 import { UsuarioRepository } from "../repositories/usuario.repository.js";
 
 @Injectable()
@@ -46,7 +47,11 @@ export class UpdateUsuarioAction {
         }
 
         // 5. Prevención de escalación de privilegios (roleId y status)
-        const dataToUpdate: Partial<UpdateUsuarioDto> = { ...dto };
+        const { birthDate, ...restDto } = dto;
+        const dataToUpdate: Partial<UsuarioEntity> = {
+            ...restDto,
+            ...(birthDate ? { birthDate: new Date(birthDate) } : {}),
+        };
 
         // Solo SUPER_ADMIN puede cambiar el roleId de un usuario
         if (!isSuperAdmin) {

@@ -31,6 +31,9 @@ export const UserFormPanel: React.FC<UserFormPanelProps> = ({
         (userToEdit?.gender as 'M' | 'F' | 'U') || 'M'
     );
     const [phone, setPhone] = useState(userToEdit?.phone || '');
+    const [birthDate, setBirthDate] = useState(
+        userToEdit?.birthDate ? userToEdit.birthDate.split('T')[0] : ''
+    );
     const [formError, setFormError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -42,6 +45,7 @@ export const UserFormPanel: React.FC<UserFormPanelProps> = ({
             setRoleId(userToEdit.roleId || userToEdit.role?.id || roles[0]?.id || '');
             setGender((userToEdit.gender as 'M' | 'F' | 'U') || 'M');
             setPhone(userToEdit.phone || '');
+            setBirthDate(userToEdit.birthDate ? userToEdit.birthDate.split('T')[0] : '');
             setPassword('');
         } else {
             setFirstName('');
@@ -51,6 +55,7 @@ export const UserFormPanel: React.FC<UserFormPanelProps> = ({
             setRoleId(roles[0]?.id || '');
             setGender('M');
             setPhone('');
+            setBirthDate('');
             setPassword('');
         }
     }, [userToEdit, roles]);
@@ -79,6 +84,7 @@ export const UserFormPanel: React.FC<UserFormPanelProps> = ({
                 roleId: roleId || roles[0]?.id,
                 gender,
                 phone: phone.trim() || undefined,
+                birthDate: birthDate || undefined,
             });
         } catch (err: unknown) {
             let message = 'Error al procesar el usuario';
@@ -233,8 +239,21 @@ export const UserFormPanel: React.FC<UserFormPanelProps> = ({
                             <input
                                 type="text"
                                 value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
                                 placeholder="Ej. 70012345"
+                                style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '0.85rem', color: '#0F172A', outline: 'none', boxSizing: 'border-box' }}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#475569', marginBottom: '0.35rem' }}>
+                                Fecha de Nacimiento
+                            </label>
+                            <input
+                                type="date"
+                                value={birthDate}
+                                max={new Date().toISOString().split('T')[0]}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBirthDate(e.target.value)}
                                 style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '0.85rem', color: '#0F172A', outline: 'none', boxSizing: 'border-box' }}
                             />
                         </div>
