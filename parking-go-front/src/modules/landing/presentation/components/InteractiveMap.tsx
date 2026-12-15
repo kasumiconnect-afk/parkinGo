@@ -1,195 +1,84 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { parkingSpotsData, type ParkingSpot } from '../../data/parkingSpotsData';
+import type { ParkingCatalogState } from '../../application/useParkingCatalog';
+import type { Parking } from '../../domain/models/Parking';
+import { hasValidCoordinates, parkingDistanceKm, type ParkingCoordinates } from '../../domain/models/ParkingFilters';
+import { ParkingFiltersPanel } from './ParkingFiltersPanel';
+import { currency, dayLabels, formatDistance, rateLabels } from './parkingPresentation';
 
-const getCustomIcon = (isCommercial: boolean) => {
-    const markerColor = isCommercial ? '#3b82f6' : '#0d9488';
-    const iconSymbol = isCommercial ? 'fa-building' : 'fa-house-user';
-    return L.divIcon({
-        className: 'custom-map-pin',
-        html: `
-            <div style="
-                background: ${markerColor};
-                width: 34px;
-                height: 34px;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                color: white;
-                font-size: 15px;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.4);
-                border: 2px solid #ffffff;
-                cursor: pointer;
-            ">
-                <i class="fa-solid ${iconSymbol}"></i>
-            </div>
-        `,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17]
-    });
-};
+const availableIcon = L.divIcon({ className: 'public-map-marker', html: '<span aria-hidden="true">P</span>', iconSize: [36, 36], iconAnchor: [18, 18] });
+const fullIcon = L.divIcon({ className: 'public-map-marker public-map-marker-full', html: '<span aria-hidden="true">P</span>', iconSize: [36, 36], iconAnchor: [18, 18] });
 
-function MapUpdater({ spots }: { spots: ParkingSpot[] }) {
-    const map = useMap();
-    const isFirstRender = useRef<boolean>(true);
-
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
-        }
-        if (spots.length > 0) {
-            map.flyTo(spots[0].coords, 14, { duration: 1.2 });
-        } else {
-            map.flyTo([-17.7833, -63.1880], 13, { duration: 1.2 });
-        }
-    }, [spots, map]);
-    return null;
+function MapViewport({ parkings, selected, origin }: { parkings: Parking[]; selected: Parking | null; origin: ParkingCoordinates | null }) {
+  const map = useMap();
+  useEffect(() => {
+    map.invalidateSize();
+    if (selected) { map.setView([selected.latitude, selected.longitude], 16, { animate: false }); return; }
+    const points: L.LatLngTuple[] = parkings.map(parking => [parking.latitude, parking.longitude]);
+    if (origin) points.push([origin.latitude, origin.longitude]);
+    if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 15, animate: false });
+  }, [map, parkings, selected, origin]);
+  useEffect(() => {
+    const resize = () => map.invalidateSize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
 }
 
-export function InteractiveMap() {
-    const [zoneFilter, setZoneFilter] = useState('all');
-    const [typeFilter, setTypeFilter] = useState('all');
-    const [categoryFilter] = useState('all');
-
-    const filteredSpots = useMemo<ParkingSpot[]>(() => {
-        return parkingSpotsData.filter(s => {
-            if (categoryFilter !== 'all') {
-                if (categoryFilter === 'host' || categoryFilter === 'commercial') {
-                    if (s.type !== categoryFilter) return false;
-                } else {
-                    if (s.zone !== categoryFilter) return false;
-                }
-            }
-            if (zoneFilter !== 'all' && s.zone !== zoneFilter) return false;
-            if (typeFilter !== 'all' && s.type !== typeFilter) return false;
-            return true;
-        });
-    }, [categoryFilter, zoneFilter, typeFilter]);
-
-    const [selectedSpot, setSelectedSpot] = useState<ParkingSpot | null>(null);
-
-    return (
-        <section className="section map-section" id="mapa-envivo">
-            <div className="container">
-                <div className="section-header text-center reveal-up reveal-visible">
-                    <span className="section-subtitle">MAPA EN VIVO</span>
-                    <h2 className="section-title">Mapa de Parqueos en Santa Cruz de la Sierra</h2>
-                    <p className="section-description">
-                        Encuentra y reserva tu parqueo ideal en las principales zonas de la ciudad. 
-                        Compara tarifas comerciales y de particulares.
-                    </p>
+export function InteractiveMap({ catalog }: { catalog: ParkingCatalogState }) {
+  const { loading, error, origin, selectedParking, selectParking } = catalog;
+  const mappable = useMemo(() => catalog.parkings.filter(hasValidCoordinates), [catalog.parkings]);
+  const selected = selectedParking && hasValidCoordinates(selectedParking) ? selectedParking : null;
+  const [tileError, setTileError] = useState(false);
+  const tileEvents = useMemo(() => ({ tileerror: () => setTileError(true) }), []);
+  return <section className="section map-section" id="mapa-envivo" aria-label="Mapa de parqueos" aria-busy={loading}>
+    <div className="container">
+      <div className="section-header text-center reveal-up reveal-visible">
+        <span className="section-subtitle">UBICACIONES REGISTRADAS</span>
+        <h2 className="section-title">Encuentra tu parqueo en el mapa</h2>
+        <p className="section-description">Los mismos parqueos y filtros del catálogo. La disponibilidad se actualiza periódicamente y puede cambiar.</p>
+      </div>
+      <ParkingFiltersPanel catalog={catalog} context="mapa" />
+      {loading ? <div className="public-catalog-message" role="status">Cargando mapa de parqueos…</div>
+        : error ? <div className="public-catalog-message" role="alert"><p>No pudimos cargar los parqueos del mapa.</p><button className="btn btn-primary btn-xs" onClick={() => { void catalog.refetch(); }}>Reintentar mapa</button></div>
+        : <>
+          <p className="public-parking-note" aria-live="polite">{mappable.length} parqueos con ubicación válida en el mapa.</p>
+          {mappable.length !== catalog.parkings.length && <p role="status">Algunos parqueos no tienen una ubicación válida. Puedes consultarlos en las tarjetas.</p>}
+          {mappable.length === 0 ? <div className="public-catalog-message" role="status">No hay parqueos con ubicación válida que coincidan con los filtros.</div>
+            : <div className="public-parking-map-layout">
+              <div>
+                {tileError && <p role="alert" className="public-parking-note">No se pudo cargar parte del mapa base. Los parqueos siguen disponibles en el catálogo.</p>}
+                <div className="public-parking-map-canvas" role="group" aria-label="Ubicaciones de parqueos">
+                  <MapContainer center={[mappable[0].latitude, mappable[0].longitude]} zoom={14} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+                    <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={tileEvents} />
+                    <MapViewport parkings={mappable} selected={selected} origin={origin} />
+                    {mappable.map(parking => <Marker key={parking.id} position={[parking.latitude, parking.longitude]} icon={parking.availableSpaces > 0 ? availableIcon : fullIcon} title={parking.name} alt={`Ver ${parking.name} en el mapa`} eventHandlers={{ click: () => selectParking(parking.id) }}>
+                      <Popup><strong>{parking.name}</strong><p>{parking.address}</p><p>{parking.availableSpaces} de {parking.totalSpaces} plazas libres</p><button className="btn btn-outline btn-xs" onClick={() => selectParking(parking.id)}>Ver información</button></Popup>
+                    </Marker>)}
+                  </MapContainer>
                 </div>
-
-                {/* Map Interface Container */}
-                <div className="map-interface-container reveal-up reveal-visible">
-                    
-                    {/* Map Filters */}
-                    <div className="map-filters-bar">
-                        <div className="map-filter-group">
-                            <button className={`filter-btn ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>
-                                Todos
-                            </button>
-                            <button className={`filter-btn ${typeFilter === 'commercial' ? 'active' : ''}`} onClick={() => setTypeFilter('commercial')}>
-                                <i className="fa-solid fa-building"></i> Comerciales B2B
-                            </button>
-                            <button className={`filter-btn ${typeFilter === 'host' ? 'active' : ''}`} onClick={() => setTypeFilter('host')}>
-                                <i className="fa-solid fa-house-user"></i> Particulares C2C
-                            </button>
-                        </div>
-                        
-                        <div className="map-filter-group right">
-                            <select className="zone-select" id="select-zone" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
-                                <option value="all">Ver todas las zonas de Santa Cruz</option>
-                                <option value="equipetrol">Zona Equipetrol / Mall Ventura</option>
-                                <option value="centro">Centro Histórico / René Moreno</option>
-                                <option value="uagrm">Zona Universitaria (UAGRM)</option>
-                                <option value="fexpocruz">Fexpocruz / Feria Barrio Lindo</option>
-                                <option value="estadio">Estadio Tahuichi Aguilera</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="map-layout-grid">
-                        <div className="map-canvas-wrapper" style={{ height: '500px' }}>
-                            <MapContainer center={[-17.7833, -63.1880]} zoom={13} scrollWheelZoom={false} style={{ height: '100%', width: '100%', borderRadius: '12px' }}>
-                                <TileLayer
-                                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                />
-                                <MapUpdater spots={filteredSpots} />
-                                {filteredSpots.map(spot => (
-                                    <Marker 
-                                        key={spot.id} 
-                                        position={spot.coords} 
-                                        icon={getCustomIcon(spot.type === 'commercial')}
-                                        eventHandlers={{ click: () => setSelectedSpot(spot) }}
-                                    >
-                                        <Popup>
-                                            <div className="map-popup-card">
-                                                <h4>{spot.name}</h4>
-                                                <p><i className="fa-solid fa-location-dot"></i> {spot.address}</p>
-                                                <div className="map-popup-price">{spot.price} • {spot.availableSpots} Libres</div>
-                                                <button className="btn btn-xs btn-primary btn-map-select" onClick={() => setSelectedSpot(spot)}>
-                                                    <i className="fa-solid fa-circle-info"></i> Detalle y Reserva
-                                                </button>
-                                            </div>
-                                        </Popup>
-                                    </Marker>
-                                ))}
-                            </MapContainer>
-                        </div>
-
-                        <div className="map-side-panel">
-                            {!selectedSpot ? (
-                                <div className="map-empty-state">
-                                    <div className="pulse-dot-container">
-                                        <div className="pulse-dot"></div>
-                                        <div className="pulse-ring"></div>
-                                    </div>
-                                    <p>Selecciona un pin en el mapa para ver los detalles, disponibilidad en tiempo real y opciones de reserva.</p>
-                                </div>
-                            ) : (
-                                <div className="spot-detail-content">
-                                    <h3 id="spot-detail-title">{selectedSpot.name}</h3>
-                                    <span id="spot-detail-type" className="card-badge-tag" style={{
-                                        background: selectedSpot.type === 'commercial' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(13, 148, 136, 0.15)',
-                                        color: selectedSpot.type === 'commercial' ? 'var(--secondary)' : 'var(--primary-light)'
-                                    }}>{selectedSpot.typeName}</span>
-                                    
-                                    <div id="spot-detail-body">
-                                        <div className="spot-price-highlight" style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary-light)', marginBottom: '0.8rem' }}>
-                                            {selectedSpot.price} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>({selectedSpot.dayPrice})</span>
-                                        </div>
-                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.9rem' }}>
-                                            <i className="fa-solid fa-location-dot" style={{ color: 'var(--primary-light)' }}></i> {selectedSpot.address}
-                                        </p>
-                                        <div style={{ background: 'rgba(255,255,255,0.04)', padding: '0.75rem', borderRadius: '8px', marginBottom: '0.9rem', fontSize: '0.82rem' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                                <span>Disponibilidad Actual:</span>
-                                                <strong style={{ color: 'var(--primary-light)' }}>{selectedSpot.availableSpots} de {selectedSpot.totalCapacity} espacios</strong>
-                                            </div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                                <span>Horario:</span>
-                                                <strong>{selectedSpot.operatingHours}</strong>
-                                            </div>
-                                        </div>
-                                        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.1rem', lineHeight: 1.5 }}>
-                                            {selectedSpot.description}
-                                        </p>
-                                        <button className="btn btn-primary btn-block btn-trigger-booking" onClick={() => console.log('Reserva')}>
-                                            <i className="fa-solid fa-calendar-check"></i> Reservar Este Espacio
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    );
+                <p className="public-parking-note">Verde: hay plazas libres. Gris: sin plazas libres registradas.</p>
+              </div>
+              <aside className="map-side-panel public-parking-map-details" aria-label="Información del parqueo seleccionado" aria-live="polite">
+                {!selected ? <p>Selecciona un marcador o pulsa «Ver en mapa» en una tarjeta para consultar el parqueo.</p> : <>
+                  <h3>{selected.name}</h3><p>{selected.address}</p>
+                  <p><strong>{selected.availableSpaces} de {selected.totalSpaces} plazas libres</strong></p>
+                  {origin && <p>{formatDistance(parkingDistanceKm(origin, selected))} en línea recta</p>}
+                  <Link className="btn btn-primary btn-xs" to={`/parqueos/${selected.id}`}>Ver detalle y reservar</Link>
+                  <h4>Tarifas</h4>
+                  {selected.rates.length ? <ul>{selected.rates.map((rate, i) => <li key={`${rate.mode}-${i}`}>Bs. {currency.format(rate.amount)} / {rateLabels[rate.mode]}</li>)}</ul> : <p>Tarifa por confirmar</p>}
+                  <h4>Horarios</h4>
+                  {selected.schedules.length ? <ul>{selected.schedules.map((schedule, i) => <li key={`${schedule.day}-${i}`}>{dayLabels[schedule.day] ?? schedule.day}: {schedule.opens}–{schedule.closes}</li>)}</ul> : <p>Horario por confirmar</p>}
+                  <button className="btn btn-outline btn-xs" onClick={() => selectParking(null)}>Cerrar selección</button>
+                </>}
+              </aside>
+            </div>}
+        </>}
+    </div>
+  </section>;
 }

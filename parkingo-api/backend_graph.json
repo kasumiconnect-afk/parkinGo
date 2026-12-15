@@ -2,7 +2,7 @@
   "$schema": "parkingo-backend-architecture-graph",
   "version": "1.0.0",
   "description": "Grafo de arquitectura y dependencias de parkingo-api para navegación y cambios quirúrgicos sin sobrecosto de tokens.",
-  "lastUpdated": "2026-12-02",
+  "lastUpdated": "2026-12-14",
   "meta": {
     "framework": "NestJS",
     "orm": "Prisma",
@@ -467,6 +467,7 @@
         "prisma/schema.prisma:Horario"
       ],
       "controllers": [
+        {"name":"PublicEstacionamientosController","file":"src/modules/estacionamientos/controllers/public-estacionamientos.controller.ts","prefix":"/public/estacionamientos","endpoints":[{"method":"GET","path":"/","action":"ListarCatalogoPublicoAction","dtoOut":"CatalogoPublicoResponseDto","summary":"Catalogo publico limitado a campos permitidos, sin sesion"}]},
         {
           "name": "EstacionamientosController",
           "file": "src/modules/estacionamientos/controllers/estacionamientos.controller.ts",
@@ -835,9 +836,12 @@
               "summary": "Desasignar un operador del estacionamiento (bloqueado para HOST y parqueos C2C)"
             }
           ]
-        }
+        },
+        {"name":"OperadorEstacionamientoController","file":"src/modules/estacionamientos/controllers/operador-estacionamiento.controller.ts","prefix":"/estacionamientos/operador","endpoints":[{"method":"GET","path":"/asignado","action":"GetEstacionamientoAsignadoAction","roles":["PARKING_OPERATOR"],"summary":"Parqueo asignado al operador autenticado, sin datos privados del propietario"}]}
       ],
       "actions": {
+        "ListarCatalogoPublicoAction": {"file":"src/modules/estacionamientos/actions/listar-catalogo-publico.action.ts","dtoOut":"src/modules/estacionamientos/dto/catalogo-publico-response.dto.ts","dependsOn":["EstacionamientoRepository","CatalogoPublicoMapper"]},
+        "GetEstacionamientoAsignadoAction": {"file":"src/modules/estacionamientos/actions/get-estacionamiento-asignado.action.ts","dependsOn":["EstacionamientoRepository"]},
         "RegistrarEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/registrar-estacionamiento.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/registrar-estacionamiento.dto.ts",
@@ -1077,6 +1081,7 @@
       },
       "mappers": [
         "src/modules/estacionamientos/mappers/estacionamiento.mapper.ts",
+        "src/modules/estacionamientos/mappers/catalogo-publico.mapper.ts",
         "src/modules/estacionamientos/mappers/servicio-extra.mapper.ts",
         "src/modules/estacionamientos/mappers/tarifa.mapper.ts",
         "src/modules/estacionamientos/mappers/nivel.mapper.ts",
@@ -1123,6 +1128,7 @@
       "moduleFile": "src/modules/calificaciones/calificaciones.module.ts",
       "description": "Módulo de calificaciones y reseñas de estacionamientos con control de acceso por roles (DRIVER califica, PARKING_ADMIN y HOST consultan las suyas)",
       "controllers": [
+        {"name":"PublicCalificacionesController","file":"src/modules/calificaciones/controllers/public-calificaciones.controller.ts","prefix":"/public/estacionamientos","endpoints":[{"method":"GET","path":"/:id/calificaciones","action":"GetCalificacionesPublicasAction","dtoOut":"CalificacionesPublicasResponseDto","summary":"Reseñas públicas de parqueos aprobados con campos limitados"}]},
         {
           "name": "CalificacionesController",
           "file": "src/modules/calificaciones/controllers/calificaciones.controller.ts",
@@ -1160,6 +1166,7 @@
         }
       ],
       "actions": {
+        "GetCalificacionesPublicasAction": {"file":"src/modules/calificaciones/actions/get-calificaciones-publicas.action.ts","dtoOut":"src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts","dependsOn":["CalificacionRepository","EstacionamientoRepository","CalificacionPublicaMapper"]},
         "CrearCalificacionAction": {
           "file": "src/modules/calificaciones/actions/crear-calificacion.action.ts",
           "dtoIn": "src/modules/calificaciones/dto/crear-calificacion.dto.ts",
@@ -1188,10 +1195,10 @@
           "implementation": "src/modules/calificaciones/repositories/prisma-calificacion.repository.ts"
         }
       },
-      "mappers": [
+      "mappers": ["src/modules/calificaciones/mappers/calificacion-publica.mapper.ts",
         "src/modules/calificaciones/mappers/calificacion.mapper.ts"
       ],
-      "dto": [
+      "dto": ["src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts",
         "src/modules/calificaciones/dto/crear-calificacion.dto.ts",
         "src/modules/calificaciones/dto/calificacion-response.dto.ts",
         "src/modules/calificaciones/dto/estacionamiento-calificaciones-summary-response.dto.ts"

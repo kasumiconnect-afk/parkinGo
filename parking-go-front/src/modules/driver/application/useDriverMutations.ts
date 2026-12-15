@@ -23,10 +23,11 @@ export const useCrearBoletaReservaMutation = () => {
     return useMutation({
         mutationFn: (payload: CrearReservaPayload) => driverRepository.crearReserva(payload),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
+            queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.boletas() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.activeBooking() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.bookingsHistory() });
-            queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
         },
     });
 };
@@ -37,6 +38,8 @@ export const useCancelarBoletaReservaMutation = () => {
     return useMutation({
         mutationFn: (reservaId: string) => driverRepository.cancelarReserva(reservaId),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
+            queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.boletas() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.activeBooking() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.bookingsHistory() });
@@ -51,6 +54,7 @@ export const useCreateBookingMutation = () => {
     return useMutation({
         mutationFn: (payload: CreateBookingPayload) => driverRepository.createBooking(payload),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.activeBooking() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.bookingsHistory() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
@@ -64,6 +68,8 @@ export const useCancelBookingMutation = () => {
     return useMutation({
         mutationFn: (bookingId: string) => driverRepository.cancelBooking(bookingId),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
+            queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.activeBooking() });
             queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.bookingsHistory() });
         },

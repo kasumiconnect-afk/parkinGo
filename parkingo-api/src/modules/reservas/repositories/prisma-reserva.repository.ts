@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import {
+  Prisma,
   EstadoReserva,
   EstadoDetalleReserva,
   EstadoPago,
@@ -148,6 +149,23 @@ export class PrismaReservaRepository implements ReservaRepository {
 
   async create(data: CreateReservaData): Promise<ReservacionConRelaciones> {
     return this.prisma.$transaction(async (tx) => {
+      const ids = [...new Set(data.detalles.map((d) => d.espacioId))].sort();
+      if (ids.length !== data.detalles.length || !ids.length) {
+        throw new BadRequestException('Selecciona plazas distintas para la reserva.');
+      }
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM espacios WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`);
+      for (const detalle of data.detalles) {
+        const colision = await tx.detalleReservacion.findFirst({
+          where: {
+            espacioId: detalle.espacioId,
+            estado: EstadoDetalleReserva.ACTIVO,
+            reservacion: { estado: { in: [EstadoReserva.PENDIENTE_PAGO, EstadoReserva.CONFIRMADA, EstadoReserva.EN_CURSO] } },
+            inicioReserva: { lt: detalle.finReserva },
+            finReserva: { gt: detalle.inicioReserva },
+          },
+        });
+        if (colision) throw new ConflictException('Una plaza acaba de reservarse para ese horario. Actualiza la disponibilidad.');
+      }
       // 1. Crear boleta cabecera
       const reservacion = await tx.reservacion.create({
         data: {
@@ -270,6 +288,12 @@ export class PrismaReservaRepository implements ReservaRepository {
 
   async cancelar(id: string): Promise<ReservacionConRelaciones> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM reservaciones WHERE id = ${id} FOR UPDATE`;
+      const actual = await tx.reservacion.findUnique({ where: { id } });
+      if (!actual) throw new NotFoundException('Reserva no encontrada');
+      if (actual.estado !== EstadoReserva.PENDIENTE_PAGO && actual.estado !== EstadoReserva.CONFIRMADA) {
+        throw new BadRequestException('Solo se pueden cancelar reservas pendientes o confirmadas sin ingreso.');
+      }
       // 1. Obtener detalles para liberar los espacios asociados
       const detalles = await tx.detalleReservacion.findMany({
         where: { reservacionId: id },
@@ -307,6 +331,12 @@ export class PrismaReservaRepository implements ReservaRepository {
     data: RegistrarPagoData,
   ): Promise<ReservacionConRelaciones> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM reservaciones WHERE id = ${id} FOR UPDATE`;
+      const actual = await tx.reservacion.findUnique({ where: { id } });
+      if (!actual) throw new NotFoundException('Reserva no encontrada');
+      if (actual.estado !== EstadoReserva.PENDIENTE_PAGO) {
+        throw new BadRequestException('El pago ya fue registrado o la reserva dejó de estar pendiente.');
+      }
       // 1. Crear el pago asociado
       await tx.pago.create({
         data: {
@@ -340,11 +370,23 @@ export class PrismaReservaRepository implements ReservaRepository {
     notas?: string | null,
   ): Promise<ReservacionConRelaciones> {
     return this.prisma.$transaction(async (tx) => {
-      // 1. Obtener el detalle para conocer el espacioId asociado
-      const detalle = await tx.detalleReservacion.findUnique({
-        where: { id: detalleReservacionId },
-        select: { id: true, espacioId: true },
+      // Serializar movimientos de la misma boleta y comprobar el estado dentro de la transacción.
+      await tx.$queryRaw`SELECT id FROM reservaciones WHERE id = ${reservacionId} FOR UPDATE`;
+      const actual = await tx.reservacion.findUnique({
+        where: { id: reservacionId },
+        include: { detalles: { include: { movimientos: true } } },
       });
+      if (!actual) throw new NotFoundException('Reserva no encontrada');
+      const detalle = actual.detalles.find((d) => d.id === detalleReservacionId);
+      if (!detalle) throw new NotFoundException('La plaza no pertenece a esta reserva');
+      if (actual.estado !== EstadoReserva.CONFIRMADA && actual.estado !== EstadoReserva.EN_CURSO) {
+        throw new BadRequestException('La reserva debe estar pagada y habilitada para registrar movimientos.');
+      }
+      const entrada = detalle.movimientos.some((m) => m.tipoMovimiento === 'ENTRADA');
+      const salida = detalle.movimientos.some((m) => m.tipoMovimiento === 'SALIDA');
+      if (salida || (tipoMovimiento === 'ENTRADA' ? entrada : !entrada)) {
+        throw new BadRequestException('Movimiento duplicado o salida sin entrada previa en esta plaza.');
+      }
 
       // 2. Crear el registro del movimiento
       await tx.movimiento.create({
@@ -358,8 +400,10 @@ export class PrismaReservaRepository implements ReservaRepository {
       });
 
       // 3. Determinar nuevos estados de la reserva y del espacio
-      const nuevoEstadoReserva =
-        tipoMovimiento === 'ENTRADA' ? EstadoReserva.EN_CURSO : EstadoReserva.COMPLETADA;
+      const todasSalieron = tipoMovimiento === 'SALIDA' && actual.detalles.every((d) =>
+        d.id === detalleReservacionId || d.movimientos.some((m) => m.tipoMovimiento === 'SALIDA'),
+      );
+      const nuevoEstadoReserva = todasSalieron ? EstadoReserva.COMPLETADA : EstadoReserva.EN_CURSO;
       const nuevoEstadoEspacio =
         tipoMovimiento === 'ENTRADA' ? EstadoEspacio.OCUPADO : EstadoEspacio.DISPONIBLE;
 

@@ -1,5 +1,7 @@
 // src/modules/admin/presentation/pages/AdminProfilePage.tsx
 import React, { useState } from 'react';
+import { TwoFactorSettingsPanel } from '../../../auth/presentation/components/TwoFactorSettingsPanel';
+import { canManageTwoFactor } from '../../../auth/domain/TwoFactor';
 import { useAuthStore } from '../../../../store/useAuthStore';
 import { useUpdateUserProfileMutation } from '../../../auth/application/useUserProfileMutation';
 import { SharedProfilePanel } from '../../../auth/presentation/components/SharedProfilePanel';
@@ -69,6 +71,7 @@ export const AdminProfilePage: React.FC = () => {
                 onUpdateProfile={handleUpdateProfile}
                 isUpdating={updateProfileMutation.isPending}
             />
+            {canManageTwoFactor(user?.role) && <TwoFactorSettingsPanel key={user?.id} />}
         </div>
     );
 };

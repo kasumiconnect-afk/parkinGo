@@ -3,6 +3,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class VerificarAccesoDto {
+  @ApiPropertyOptional({ description: 'Detalle de la plaza y vehículo a verificar' })
+  @IsOptional()
+  @IsString()
+  detalleReservacionId?: string;
   @ApiPropertyOptional({
     example: 'PARKINGO:v1:TKT-2026-4891:usr_123:est_456:EFECTIVO:1794945000000:a1b2c3d4e5f6g7h8',
     description: 'Token escaneado desde el código QR presentado por el conductor o código de boleta',

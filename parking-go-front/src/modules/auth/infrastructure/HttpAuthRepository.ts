@@ -3,18 +3,24 @@ import { isAxiosError } from 'axios';
 import { parkingoApi } from '../../../core/api/parkingoApi';
 import type { ApiResponse, LoginResponseData, RegisterResponseData } from '../data/auth.dto';
 import { AuthMapper } from '../data/auth.mapper';
+import type { LoginResult } from '../domain/TwoFactor';
 import type { AuthRepository } from '../domain/AuthRepository';
 import type { User } from '../domain/User';
 
 export class HttpAuthRepository implements AuthRepository {
-    async login(email: string, password: string): Promise<User> {
+    async login(email: string, password: string): Promise<LoginResult> {
         try {
-            const response = await parkingoApi.post<ApiResponse<LoginResponseData>>('/auth/login', {
+            const response = await parkingoApi.post<ApiResponse<LoginResponseData | { challengeToken: string }>>('/auth/login', {
                 email: email.trim(),
                 password,
             });
 
             const data = response.data.data;
+            if (response.data.requiresTwoFactor) {
+                if (!('challengeToken' in data) || !data.challengeToken) throw new Error('Desafío de autenticación inválido. Vuelve a iniciar sesión.');
+                return { kind: 'two-factor', challengeToken: data.challengeToken };
+            }
+            if (!('user' in data) || !data.token) throw new Error('El servidor no entregó una sesión válida.');
             const domainUser = AuthMapper.loginResponseToDomain(data, {
                 requiresDocumentReview: response.data.requiresDocumentReview,
             });
@@ -24,7 +30,7 @@ export class HttpAuthRepository implements AuthRepository {
                 localStorage.setItem('parkingo_user', JSON.stringify(domainUser));
             }
 
-            return domainUser;
+            return { kind: 'authenticated', user: domainUser };
         } catch (error: unknown) {
             throw this.handleApiError(error, 'Error al iniciar sesión');
         }

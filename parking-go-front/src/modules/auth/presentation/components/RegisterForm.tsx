@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { DocumentUploadField } from './DocumentUploadField';
 import { EmailOtpModal } from './EmailOtpModal';
 import { TermsModal } from './TermsModal';
-import { getDefaultDashboardRoute } from '../../domain/roleRouting';
+import { postAuthPath } from '../../domain/reservationNavigation';
 
 interface RegisterFormProps {
     onSwitchToLogin?: () => void;
 }
 
 export const RegisterForm = ({ onSwitchToLogin }: RegisterFormProps) => {
+    const [reservationParams] = useSearchParams();
     const [fullname, setFullname] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [role, setRole] = useState('conductor');
+    const [role, setRole] = useState(() => {
+        const requested = reservationParams.get('role');
+        return requested === 'anfitrion' || requested === 'admin' ? requested : 'conductor';
+    });
     const [estado, setEstado] = useState('Santa Cruz');
     const [birthdate, setBirthdate] = useState('');
     const [sexo, setSexo] = useState('M');
@@ -110,7 +114,7 @@ export const RegisterForm = ({ onSwitchToLogin }: RegisterFormProps) => {
         if (verifiedUser) {
             setIsOtpModalOpen(false);
             if (verifiedUser.token) {
-                navigate(getDefaultDashboardRoute(verifiedUser.role));
+                navigate(postAuthPath(verifiedUser.role, reservationParams.get('parkingId')));
             } else {
                 setPendingApprovalInfo({ email: verifiedUser.email || registeredEmail });
             }

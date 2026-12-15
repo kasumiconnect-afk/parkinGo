@@ -14,31 +14,35 @@ import { RolesSection } from '../components/RolesSection';
 import { PlansSection } from '../components/PlansSection';
 import { CtaBannerSection } from '../components/CtaBannerSection';
 import { Footer } from '../components/Footer';
+import { ContactSection } from '../components/ContactSection';
 
 // Hooks
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import { useRoleTabs } from '../hooks/useRoleTabs';
+import { useParkingCatalog } from '../../application/useParkingCatalog';
 
 export function LandingPage() {
     useScrollReveal();
     useRoleTabs();
+    const catalog = useParkingCatalog();
 
     return (
         <>
             <Navbar />
 
-            <main>
+            <main className="landing-main">
                 <HeroSection />
-                <FeaturedParkingsCarousel />
+                <FeaturedParkingsCarousel catalog={catalog} />
                 <HowItWorksSection />
                 <MobileShowcaseSection />
                 <ExploreParkingTypesSection />
                 <CroquisSection />
-                <InteractiveMap />
+                <InteractiveMap catalog={catalog} />
                 <RolesSection />
                 <Calculator />
                 <PlansSection />
                 <CtaBannerSection />
+                <ContactSection />
             </main>
 
             <Footer />

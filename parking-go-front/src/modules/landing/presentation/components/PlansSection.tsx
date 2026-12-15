@@ -1,4 +1,9 @@
+import { useRef } from 'react';
+import { Link } from 'react-router';
+
 export const PlansSection = () => {
+    const track = useRef<HTMLDivElement>(null);
+    const scroll = (direction: number) => track.current?.scrollBy({ left: direction * (track.current.clientWidth || 320), behavior: 'smooth' });
     return (
         <section className="section plans-section" id="planes">
             <div className="container">
@@ -9,14 +14,15 @@ export const PlansSection = () => {
                         Sin costos ocultos. Diseñado para adaptarse desde un garaje particular de 1 plaza hasta parqueos
                         comerciales de más de 100 espacios.
                     </p>
+                    <p>Modalidades y precios de referencia. El registro no contrata ni cobra una suscripción; confirma las condiciones comerciales con ParkinGo.</p>
                 </div>
 
                 <div className="pricing-carousel-wrapper">
-                    <button className="plans-carousel-nav prev" id="plan-prev-btn" onClick={() => {}}
+                    <button className="plans-carousel-nav prev" id="plan-prev-btn" onClick={() => scroll(-1)}
                         aria-label="Anterior plan">
                         <i className="fa-solid fa-chevron-left"></i>
                     </button>
-                    <div className="grid grid-3 pricing-grid" id="pricing-grid">
+                    <div className="grid grid-3 pricing-grid" id="pricing-grid" ref={track}>
                         
                         <div className="pricing-card reveal-left delay-1">
                             <div className="plan-tag">RECOMENDADO ANFITRIONES</div>
@@ -41,8 +47,7 @@ export const PlansSection = () => {
                                 <li><i className="fa-solid fa-check"></i> Cobro automático</li>
                             </ul>
 
-                            <button className="btn btn-secondary btn-block btn-select-plan"
-                                data-plan="Plan Comisión 20%">Registrarme Gratis</button>
+                            <Link className="btn btn-secondary btn-block" to="/auth?mode=register&role=anfitrion">Registrar espacio particular</Link>
                         </div>
 
                         <div className="pricing-card popular-card reveal-up delay-2">
@@ -68,8 +73,7 @@ export const PlansSection = () => {
                                 <li><i className="fa-solid fa-check"></i> Reportes avanzados en Excel/PDF</li>
                             </ul>
 
-                            <button className="btn btn-accent btn-block btn-select-plan"
-                                data-plan="Parqueo Comercial Pro">Contratar Plan Comercial</button>
+                            <Link className="btn btn-accent btn-block" to="/auth?mode=register&role=admin">Registrar parqueo comercial</Link>
                         </div>
 
                         <div className="pricing-card reveal-right delay-3">
@@ -95,11 +99,10 @@ export const PlansSection = () => {
                                 <li><i className="fa-solid fa-check"></i> Historial y comprobante digital</li>
                             </ul>
 
-                            <button className="btn btn-outline btn-block btn-select-plan"
-                                data-plan="Tarifa por Reserva Conductor">Ver Tarifas Conductor</button>
+                            <a className="btn btn-outline btn-block" href="/#explorar">Ver tarifas de parqueos</a>
                         </div>
                     </div>
-                    <button className="plans-carousel-nav next" id="plan-next-btn" onClick={() => {}}
+                    <button className="plans-carousel-nav next" id="plan-next-btn" onClick={() => scroll(1)}
                         aria-label="Siguiente plan">
                         <i className="fa-solid fa-chevron-right"></i>
                     </button>

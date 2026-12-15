@@ -60,6 +60,7 @@ export class AuthMapper {
             lastName: user.lastName,
             fullname: fullname || user.email,
             role: user.role,
+            twoFactorEnabled: user.twoFactorEnabled,
             roleId: user.roleId,
             ci: user.ci,
             gender: user.gender,

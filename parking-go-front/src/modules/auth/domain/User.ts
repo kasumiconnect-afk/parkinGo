@@ -19,6 +19,7 @@ export interface User {
     acceptedTerms?: boolean;
     termsAccepted?: boolean;
     isVerified?: boolean;
+    twoFactorEnabled?: boolean;
     requiresVerification?: boolean;
     status?: string;
     requiresDocumentReview?: boolean;

@@ -4,6 +4,7 @@ export interface ApiResponse<T> {
     success: boolean;
     message: string;
     requiresVerification?: boolean;
+    requiresTwoFactor?: boolean;
     requiresDocumentReview?: boolean;
     data: T;
 }
@@ -26,6 +27,7 @@ export interface ApiUserData {
     birthDate?: string | null;
     status?: string;
     isVerified?: boolean;
+    twoFactorEnabled?: boolean;
 }
 
 export interface LoginResponseData {

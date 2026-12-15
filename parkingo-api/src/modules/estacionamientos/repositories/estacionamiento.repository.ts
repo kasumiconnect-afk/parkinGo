@@ -78,6 +78,7 @@ export interface CreateEstacionamientoData {
 }
 
 export abstract class EstacionamientoRepository {
+  abstract findAsignadoOperador(userId: string): Promise<{ id: string; nombre: string; direccion: string } | null>;
   abstract create(data: CreateEstacionamientoData): Promise<EstacionamientoWithRelations>;
 
   abstract findByTenantId(tenantId: string): Promise<EstacionamientoWithRelations | null>;

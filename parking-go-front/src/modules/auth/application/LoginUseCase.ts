@@ -1,5 +1,5 @@
 import type { AuthRepository } from '../domain/AuthRepository';
-import type { User } from '../domain/User';
+import type { LoginResult } from '../domain/TwoFactor';
 
 export class LoginUseCase {
     private authRepository: AuthRepository;
@@ -8,7 +8,7 @@ export class LoginUseCase {
         this.authRepository = authRepository;
     }
 
-    async execute(email: string, password: string): Promise<User> {
+    async execute(email: string, password: string): Promise<LoginResult> {
         if (!email || !password) {
             throw new Error('Por favor complete el correo electrónico y la contraseña.');
         }

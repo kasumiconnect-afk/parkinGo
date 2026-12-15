@@ -45,6 +45,12 @@ const ESTACIONAMIENTO_INCLUDES = {
 
 @Injectable()
 export class PrismaEstacionamientoRepository implements EstacionamientoRepository {
+  async findAsignadoOperador(userId: string) {
+    return this.prisma.estacionamiento.findFirst({
+      where: { operadores: { some: { id: userId } } },
+      select: { id: true, nombre: true, direccion: true },
+    });
+  }
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateEstacionamientoData): Promise<EstacionamientoWithRelations> {

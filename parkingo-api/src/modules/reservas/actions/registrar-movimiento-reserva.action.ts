@@ -103,20 +103,16 @@ export class RegistrarMovimientoReservaAction {
       if (reserva.estado === EstadoReserva.COMPLETADA || tieneSalida) {
         throw new BadRequestException('Esta reserva ya fue completada.');
       }
-      if (reserva.estado === EstadoReserva.EN_CURSO || tieneEntrada) {
+      if (tieneEntrada) {
         throw new BadRequestException('El vehículo ya ingresó previamente a las instalaciones.');
       }
 
-      // Si estaba pendiente de cobro en efectivo, se asienta el pago automáticamente al permitir el ingreso
+      // El cobro debe confirmarse explícitamente antes de permitir el ingreso.
       if (reserva.estado === EstadoReserva.PENDIENTE_PAGO) {
-        await this.reservaRepo.registrarPagoYConfirmar(reserva.id, {
-          monto: reserva.total,
-          metodoPago: 'EFECTIVO',
-          fechaPago: new Date(),
-        });
+        throw new BadRequestException('Confirma el pago antes de registrar la entrada.');
       }
     } else if (dto.tipoMovimiento === TipoMovimiento.SALIDA) {
-      if (!tieneEntrada && reserva.estado !== EstadoReserva.EN_CURSO) {
+      if (reserva.estado === EstadoReserva.CANCELADA || !tieneEntrada) {
         throw new BadRequestException(
           'No se puede registrar la salida de un vehículo que no ha registrado su entrada previa.',
         );

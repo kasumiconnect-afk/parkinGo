@@ -1,4 +1,5 @@
 import logopngImg from '../../../../assets/logo.png';
+import { PARKINGO_CONTACT_EMAIL, PARKINGO_CONTACT_LINK } from '../../domain/contact';
 
 export const Footer = () => {
     return (
@@ -13,7 +14,7 @@ export const Footer = () => {
             <div className="container">
                 <div className="footer-top grid grid-4">
                     <div className="footer-col brand-col">
-                        <a href="#" className="logo">
+                        <a href="/#" className="logo">
                             <img src={logopngImg} alt="ParkinGo Logo" className="logo-img" loading="lazy" decoding="async"/>
                             <span className="logo-text">Parkin<span>Go</span></span>
                         </a>
@@ -22,39 +23,39 @@ export const Footer = () => {
                             Sierra, Bolivia.
                         </p>
                         <div className="social-links">
-                            <a href="#" aria-label="Facebook"><i className="fa-brands fa-facebook"></i></a>
-                            <a href="#" aria-label="Instagram"><i className="fa-brands fa-instagram"></i></a>
-                            <a href="#" aria-label="LinkedIn"><i className="fa-brands fa-linkedin"></i></a>
-                            <a href="#" aria-label="WhatsApp"><i className="fa-brands fa-whatsapp"></i></a>
+                            <a href="/#" aria-label="Facebook"><i className="fa-brands fa-facebook"></i></a>
+                            <a href="/#" aria-label="Instagram"><i className="fa-brands fa-instagram"></i></a>
+                            <a href="/#" aria-label="LinkedIn"><i className="fa-brands fa-linkedin"></i></a>
+                            <a href="/#" aria-label="WhatsApp"><i className="fa-brands fa-whatsapp"></i></a>
                         </div>
                     </div>
 
                     <div className="footer-col">
                         <h4>Producto</h4>
                         <ul>
-                            <li><a href="#como-funciona">Cómo funciona</a></li>
-                            <li><a href="#explorar">Buscar parqueos</a></li>
-                            <li><a href="#croquis-seccion">Croquis de plazas</a></li>
-                            <li><a href="#mapa-envivo">Mapa en vivo</a></li>
+                            <li><a href="/#como-funciona">Cómo funciona</a></li>
+                            <li><a href="/#explorar">Buscar parqueos</a></li>
+                            <li><a href="/#croquis-seccion">Croquis de plazas</a></li>
+                            <li><a href="/#mapa-envivo">Mapa de parqueos</a></li>
                         </ul>
                     </div>
 
                     <div className="footer-col">
                         <h4>Empresa</h4>
                         <ul>
-                            <li><a href="#roles">Para conductores</a></li>
-                            <li><a href="#roles">Para propietarios</a></li>
-                            <li><a href="#planes">Planes y tarifas</a></li>
-                            <li><a href="#calculadora">Calculadora de ingresos</a></li>
+                            <li><a href="/#roles">Para conductores</a></li>
+                            <li><a href="/#roles">Para propietarios</a></li>
+                            <li><a href="/#planes">Planes y tarifas</a></li>
+                            <li><a href="/#calculadora">Calculadora de ingresos</a></li>
                         </ul>
                     </div>
 
                     <div className="footer-col">
                         <h4>Acceso & Soporte</h4>
                         <ul>
-                            <li><a href="#" className="btn-open-demo-role" data-demo-type="conductor">Iniciar sesión</a></li>
-                            <li><a href="#calculadora">Registrar mi parqueo</a></li>
-                            <li><i className="fa-solid fa-envelope"></i> contacto@parkingo.bo</li>
+                            <li><a href="/auth?mode=login">Iniciar sesión</a></li>
+                            <li><a href="/auth?mode=register&role=anfitrion">Registrar mi parqueo</a></li>
+                            <li><a href={PARKINGO_CONTACT_LINK}>{PARKINGO_CONTACT_EMAIL}</a></li>
                         </ul>
                     </div>
                 </div>

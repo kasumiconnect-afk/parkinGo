@@ -2013,6 +2013,8 @@ body.is-scrolled .top-scroll-fade-overlay {
 @media (max-width: 992px) {
     .hero-watermark {
         right: 50%;
+        width: min(480px, 100vw);
+        height: min(480px, 100vw);
         transform: translate(50%, -50%);
         opacity: 0.12;
     }

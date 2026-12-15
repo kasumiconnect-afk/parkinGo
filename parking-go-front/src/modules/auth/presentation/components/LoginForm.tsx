@@ -1,20 +1,30 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { showToast } from '../../../../core/utils/toastr';
-import { getDefaultDashboardRoute } from '../../domain/roleRouting';
+import { postAuthPath } from '../../domain/reservationNavigation';
 import { preloadRoleWorkspace } from '../../../../core/routing/routePreloader';
+import { PARKINGO_CONTACT_LINK } from '../../../landing/domain/contact';
 
 export const LoginForm = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [code, setCode] = useState('');
     
-    const { login, loading, error, success, setError } = useAuth();
+    const { login, challengeToken, verifyTwoFactor, cancelTwoFactor, loading, error, success, setError } = useAuth();
     const navigate = useNavigate();
+    const [reservationParams] = useSearchParams();
 
     const handleLoginSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (challengeToken) {
+            if (!/^\d{6}$/.test(code)) { setError('Introduce un código de seis dígitos.'); return; }
+            const authenticated = await verifyTwoFactor(code);
+            setCode('');
+            if (authenticated) navigate(postAuthPath(authenticated.role, reservationParams.get('parkingId')));
+            return;
+        }
         
         if (!email.trim() || !password) {
             const validationMessage = 'Por favor complete el correo electrónico y la contraseña.';
@@ -24,10 +34,11 @@ export const LoginForm = () => {
         }
 
         const user = await login(email, password);
+        setPassword('');
         if (user) {
             preloadRoleWorkspace(user.role);
             setTimeout(() => {
-                navigate(getDefaultDashboardRoute(user.role));
+                navigate(postAuthPath(user.role, reservationParams.get('parkingId')));
             }, 1000);
         }
     };
@@ -46,6 +57,14 @@ export const LoginForm = () => {
             )}
 
             <form onSubmit={handleLoginSubmit} noValidate>
+                {challengeToken ? <>
+                    <h3>Verificación en dos pasos</h3>
+                    <p>Introduce el código de tu aplicación autenticadora. El desafío vence en cinco minutos.</p>
+                    <label className="form-label" htmlFor="login-two-factor">Código de autenticación</label>
+                    <input className="form-control" id="login-two-factor" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} autoFocus />
+                    <button className="btn-auth-submit" disabled={loading || !/^\d{6}$/.test(code)} type="submit">{loading ? 'Verificando…' : 'Verificar código'}</button>
+                    <button className="btn btn-outline" disabled={loading} type="button" onClick={() => { cancelTwoFactor(); setCode(''); }}>Volver al inicio de sesión</button>
+                </> : <>
                 <div className="form-group">
                     <label className="form-label" htmlFor="login-email">
                         Correo Electrónico <span className="required-star">*</span>
@@ -79,13 +98,14 @@ export const LoginForm = () => {
                         <input type="checkbox" id="login-remember" defaultChecked />
                         <span>Recordar mi sesión</span>
                     </label>
-                    <a href="#" className="forgot-password-link" onClick={(e) => { e.preventDefault(); alert('Funcionalidad de recuperación simulada. Envíe correo a soporte@parkingo.bo'); }}>¿Olvidaste tu contraseña?</a>
+                    <a href={PARKINGO_CONTACT_LINK} className="forgot-password-link">Contactar soporte</a>
                 </div>
 
                 <button type="submit" className={`btn-auth-submit ${loading ? 'loading' : ''}`} disabled={loading}>
                     <i className="fa-solid fa-spinner spinner-icon"></i>
                     <span className="btn-text-content">Ingresar a ParkinGo</span>
                 </button>
+                </>}
             </form>
         </div>
     );

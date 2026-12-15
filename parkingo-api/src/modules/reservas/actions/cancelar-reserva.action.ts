@@ -46,9 +46,9 @@ export class CancelarReservaAction {
       throw new BadRequestException('La reserva ya se encuentra cancelada');
     }
 
-    if (reserva.estado === EstadoReserva.COMPLETADA) {
+    if (reserva.estado === EstadoReserva.COMPLETADA || reserva.estado === EstadoReserva.EN_CURSO) {
       throw new BadRequestException(
-        'No es posible cancelar una reserva que ya ha sido completada',
+        'No es posible cancelar una reserva en curso o completada',
       );
     }
 

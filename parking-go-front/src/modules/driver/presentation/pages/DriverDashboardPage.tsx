@@ -1,5 +1,6 @@
 // src/modules/driver/presentation/pages/DriverDashboardPage.tsx
 import { useState, useMemo } from 'react';
+import { useReservationEntry, canStartReservation } from '../../application/useReservationEntry';
 import type { ParkingTag } from '../../domain/DriverParking';
 import type { CreateBookingPayload, BoletaReserva } from '../../domain/DriverBooking';
 import type { CreateVehiclePayload } from '../../domain/DriverVehicle';
@@ -42,6 +43,7 @@ import { DriverProfilePanel } from '../components/DriverProfilePanel';
 import { QrPaymentCheckoutModal } from '../components/QrPaymentCheckoutModal';
 
 export const DriverDashboardPage = () => {
+    const reservationEntry = useReservationEntry();
     // Vista activa en el portal del conductor
     const [activeView, setActiveView] = useState<DriverViewKey>('mapa-busqueda');
 
@@ -80,10 +82,12 @@ export const DriverDashboardPage = () => {
         [parkings, selectedParkingDetailsId],
     );
 
-    const selectedParkingForBooking = useMemo(
+    const selectedParkingFromPanel = useMemo(
         () => parkings.find((p) => p.id === selectedParkingBookingId) ?? null,
         [parkings, selectedParkingBookingId],
     );
+    const selectedParkingForBooking = reservationEntry.requested
+        ? (vehicles.length > 0 ? reservationEntry.parking : null) : selectedParkingFromPanel;
     const { data: activeBooking = null } = useDriverActiveBookingQuery();
     const { data: bookingsHistory = [] } = useDriverBookingsHistoryQuery();
     const { data: misCalificaciones = [] } = useMisCalificacionesQuery();
@@ -120,7 +124,17 @@ export const DriverDashboardPage = () => {
     // Handlers
     const handleConfirmBooking = async (payload: CreateBookingPayload) => {
         try {
+            if (reservationEntry.requested) {
+                const fresh = await reservationEntry.refetch();
+                const available = fresh.data;
+                const requestedIds = payload.detallesEspacios?.map(space => space.espacioId) ?? (payload.espacioId ? [payload.espacioId] : []);
+                if (fresh.error || !available || !canStartReservation(available) || requestedIds.some(id => !available.spaces?.some(space => space.id === id && space.status === 'DISPONIBLE'))) {
+                    showToast('La disponibilidad cambió o no se pudo comprobar. Revisa las plazas e inténtalo nuevamente.');
+                    return;
+                }
+            }
             const created = await createBookingMutation.mutateAsync(payload);
+            if (reservationEntry.requested) reservationEntry.close();
             setSelectedParkingBookingId(null);
             setSelectedSpotForBooking(null);
 
@@ -245,6 +259,14 @@ export const DriverDashboardPage = () => {
                 activeBooking.boletaOriginal?.estado !== 'CANCELADA',
             )}
         >
+            {reservationEntry.requested && (reservationEntry.message || (reservationEntry.parking && vehicles.length === 0)) && (
+                <div role={reservationEntry.error ? 'alert' : 'status'} className="surface-card" style={{ marginBottom: '1rem', gap: '.7rem' }}>
+                    <p>{reservationEntry.message || 'Agrega un vehículo en Mis Vehículos para continuar con la reserva del parqueo seleccionado.'}</p>
+                    {reservationEntry.error && <button onClick={() => { void reservationEntry.refetch(); }}>Reintentar disponibilidad</button>}
+                    {reservationEntry.parking && vehicles.length === 0 && <button onClick={() => setActiveView('mis-vehiculos')}>Ir a Mis Vehículos</button>}
+                    <button onClick={reservationEntry.close}>Cancelar selección de la portada</button>
+                </div>
+            )}
             {/* Feedback Toast Notifier */}
             {toastMessage && (
                 <div
@@ -400,6 +422,7 @@ export const DriverDashboardPage = () => {
                 vehicles={vehicles}
                 selectedVehiclePlate={currentPlate}
                 onClose={() => {
+                    if (reservationEntry.requested) reservationEntry.close();
                     setSelectedParkingBookingId(null);
                     setSelectedSpotForBooking(null);
                 }}

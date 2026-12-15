@@ -2,12 +2,20 @@
 import { parkingoApi } from '../../../core/api/parkingoApi';
 import type { CalificacionRepository } from '../domain/CalificacionRepository';
 import type {
+  PublicReviewSummary,
   CalificacionModel,
   CrearCalificacionPayload,
   EstacionamientoCalificacionesSummary,
 } from '../domain/Calificacion';
 
 export class HttpCalificacionRepository implements CalificacionRepository {
+  async getPublic(parkingId: string): Promise<PublicReviewSummary> {
+    const data = (await parkingoApi.get<PublicReviewSummary>(`/public/estacionamientos/${parkingId}/calificaciones`)).data;
+    if (!data || !Array.isArray(data.items) || typeof data.total !== 'number' || typeof data.promedio !== 'number') {
+      throw new Error('Respuesta de reseñas inválida.');
+    }
+    return data;
+  }
   async crear(payload: CrearCalificacionPayload): Promise<CalificacionModel> {
     const response = await parkingoApi.post<CalificacionModel>('/calificaciones', payload);
     return response.data;

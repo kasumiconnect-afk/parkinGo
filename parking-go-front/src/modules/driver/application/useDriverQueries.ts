@@ -17,7 +17,8 @@ export const useDriverParkingsQuery = () => {
         queryKey: DRIVER_KEYS.parkings(),
         queryFn: () => driverRepository.getParkings(),
         staleTime: 1000 * 60 * 2,
-        refetchOnWindowFocus: true,
+        refetchOnWindowFocus: 'always',
+        refetchInterval: 15_000,
     });
 };
 
@@ -51,6 +52,7 @@ export const useDriverBookingsHistoryQuery = () => {
         queryKey: DRIVER_KEYS.bookingsHistory(),
         queryFn: () => driverRepository.getBookingsHistory(),
         staleTime: 1000 * 5,
+        refetchInterval: 15_000,
         refetchOnWindowFocus: true,
     });
 };

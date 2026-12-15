@@ -1,5 +1,6 @@
 // src/modules/auth/presentation/components/ProtectedRoute.tsx
-import { Navigate, Outlet } from 'react-router';
+import { reservationAuthPath, validParkingId } from '../../domain/reservationNavigation';
+import { Navigate, Outlet, useSearchParams } from 'react-router';
 import { useAuthStore } from '../../../../store/useAuthStore';
 import { getDefaultDashboardRoute, normalizeSystemRole } from '../../domain/roleRouting';
 
@@ -13,9 +14,11 @@ export const ProtectedRoute = ({
     redirectPath = '/auth?mode=login',
 }: ProtectedRouteProps) => {
     const { isAuthenticated, user } = useAuthStore();
+    const [params] = useSearchParams();
+    const pendingId = validParkingId(params.get('reservar'));
 
     if (!isAuthenticated) {
-        return <Navigate to={redirectPath} replace />;
+        return <Navigate to={pendingId ? reservationAuthPath(pendingId) : redirectPath} replace />;
     }
 
     if (allowedRoles && allowedRoles.length > 0 && user) {

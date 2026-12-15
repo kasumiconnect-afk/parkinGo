@@ -17,6 +17,11 @@ export const ParkingOperatorTopbar: React.FC<ParkingOperatorTopbarProps> = ({
     let pageTitle = 'Mi Perfil Operativo';
     let breadcrumb = 'Caseta de Control / Mi Perfil';
 
+    if (location.pathname.includes('/reservas')) {
+        pageTitle = 'Reservas y acceso';
+        breadcrumb = 'Caseta de Control / Entradas y Salidas';
+    }
+
     if (location.pathname.includes('/profile')) {
         pageTitle = 'Mi Perfil Operativo';
         breadcrumb = 'Caseta de Control / Información Personal';

@@ -40,11 +40,11 @@ export function Navbar() {
             </Link>
 
             <nav className="pill-nav-links">
-                <a href="#explorar">Parqueos</a>
-                <a href="#como-funciona">Cómo funciona</a>
-                <a href="#explora-tipos">Zonas</a>
-                <a href="#calculadora">Ser Anfitrión</a>
-                <a href="#mapa-envivo">Mapa en Vivo</a>
+                <a href="/#explorar">Parqueos</a>
+                <a href="/#como-funciona">Cómo funciona</a>
+                <a href="/#explora-tipos">Zonas</a>
+                <a href="/#calculadora">Ser Anfitrión</a>
+                <a href="/#mapa-envivo">Mapa de parqueos</a>
             </nav>
 
             <div className="pill-header-actions">
@@ -92,7 +92,7 @@ export function Navbar() {
                                 <i className="fa-solid fa-square-parking"></i> Admin de Parqueo
                             </Link>
                             <div className="popover-divider"></div>
-                            <a href="#calculadora" className="popover-item" onClick={() => setMenuOpen(false)}>
+                            <a href="/#calculadora" className="popover-item" onClick={() => setMenuOpen(false)}>
                                 <i className="fa-solid fa-house-circle-check"></i> Registrar mi Parqueo
                             </a>
                         </div>

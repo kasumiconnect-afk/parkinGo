@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate, useRouteError, isRouteErrorResponse } from 'react-router';
 import App from './App';
+import { ParkingDetailPage } from './modules/landing/presentation/pages/ParkingDetailPage';
 import { LandingPage } from './modules/landing/presentation/pages/LandingPage';
 import { AuthPage } from './modules/auth/presentation/pages/AuthPage';
 import { ProtectedRoute } from './modules/auth/presentation/components/ProtectedRoute';
@@ -77,6 +78,11 @@ const ParkingOperatorLayout = lazyWithRetry(() =>
 const ParkingOperatorProfilePage = lazyWithRetry(() =>
   import('./modules/parking-operator/presentation/pages/ParkingOperatorProfilePage').then((m) => ({
     default: m.ParkingOperatorProfilePage,
+  }))
+);
+const ParkingOperatorReservationsPage = lazyWithRetry(() =>
+  import('./modules/parking-operator/presentation/pages/ParkingOperatorReservationsPage').then((m) => ({
+    default: m.ParkingOperatorReservationsPage,
   }))
 );
 const AdminProfilePage = lazyWithRetry(() =>
@@ -239,6 +245,10 @@ export const router = createBrowserRouter([
         element: <LandingPage />
       },
       {
+        path: 'parqueos/:parkingId',
+        element: <ParkingDetailPage />
+      },
+      {
         path: 'about',
         element: <About />
       },
@@ -309,6 +319,11 @@ export const router = createBrowserRouter([
               {
                 index: true,
                 element: <Navigate to="/dashboard/operator/profile" replace />
+              },
+              {
+                path: 'reservas',
+                element: <ProtectedRoute allowedRoles={['PARKING_OPERATOR']} />,
+                children: [{ index: true, element: withCanvasSuspense(ParkingOperatorReservationsPage) }]
               },
               {
                 path: 'profile',

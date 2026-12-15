@@ -58,6 +58,10 @@ export class VerificarAccesoReservaAction {
       };
     }
 
+    if (dto.estacionamientoId && dto.estacionamientoId !== reserva.estacionamientoId) {
+      return { valido: false, mensaje: 'La reserva no pertenece al parqueo seleccionado.' };
+    }
+
     // 2. Validar que el operador o anfitrión tenga potestad sobre este estacionamiento
     const estacionamiento = await this.prisma.estacionamiento.findUnique({
       where: { id: reserva.estacionamientoId },
@@ -86,9 +90,15 @@ export class VerificarAccesoReservaAction {
     }
 
     // 3. Evaluar el estado de la reserva y el método de pago
-    const primerDetalle = reserva.detalles[0];
+    const primerDetalle = dto.detalleReservacionId
+      ? reserva.detalles.find((d) => d.id === dto.detalleReservacionId)
+      : reserva.detalles.find((d) => !(d.movimientos || []).some((m) => m.tipoMovimiento === 'SALIDA'));
+    if (!primerDetalle) {
+      return { valido: false, mensaje: 'La plaza no pertenece a la reserva o ya se registraron todas las salidas.' };
+    }
     const primerPago = reserva.pagos && reserva.pagos.length > 0 ? reserva.pagos[0] : null;
-    const metodoPago = (primerPago?.metodoPago || 'EFECTIVO') as 'EFECTIVO' | 'QR';
+    const metodoPago = (primerPago?.metodoPago ||
+      (reserva.qrToken?.startsWith('PARKINGO:PROTECTED_PENDING_PAYMENT:') ? 'QR' : 'EFECTIVO')) as 'EFECTIVO' | 'QR';
 
     const fechaIngreso = new Date(primerDetalle?.inicioReserva || reserva.fechaCreacion);
     const fechaFin = new Date(primerDetalle?.finReserva || reserva.fechaCreacion);
@@ -97,7 +107,7 @@ export class VerificarAccesoReservaAction {
       Math.round((fechaFin.getTime() - fechaIngreso.getTime()) / (1000 * 60 * 60)) || 1,
     );
 
-    const todosMovimientos = (reserva.detalles || []).flatMap((d) =>
+    const todosMovimientos = [primerDetalle].flatMap((d) =>
       (d.movimientos || []).map((m) => ({
         tipoMovimiento: m.tipoMovimiento as 'ENTRADA' | 'SALIDA',
         fechaHora: m.fechaHora instanceof Date ? m.fechaHora.toISOString() : String(m.fechaHora),
@@ -110,9 +120,10 @@ export class VerificarAccesoReservaAction {
     const salida = todosMovimientos.find((m) => m.tipoMovimiento === 'SALIDA');
 
     const siguienteAccion: 'ENTRADA' | 'SALIDA' | null =
-      reserva.estado === EstadoReserva.EN_CURSO
+      entrada && !salida
         ? 'SALIDA'
         : reserva.estado === EstadoReserva.CONFIRMADA ||
+          reserva.estado === EstadoReserva.EN_CURSO ||
           (metodoPago === 'EFECTIVO' && reserva.estado === EstadoReserva.PENDIENTE_PAGO)
         ? 'ENTRADA'
         : null;
@@ -150,7 +161,7 @@ export class VerificarAccesoReservaAction {
       };
     }
 
-    if (reserva.estado === EstadoReserva.COMPLETADA) {
+    if (reserva.estado === EstadoReserva.COMPLETADA || salida) {
       return {
         ...baseResponse,
         valido: false,
@@ -179,7 +190,7 @@ export class VerificarAccesoReservaAction {
     }
 
     // Si la reserva está actualmente en curso (vehículo adentro)
-    if (reserva.estado === EstadoReserva.EN_CURSO) {
+    if (entrada && !salida) {
       return {
         ...baseResponse,
         valido: true,

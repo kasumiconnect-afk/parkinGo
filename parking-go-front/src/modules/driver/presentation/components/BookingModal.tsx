@@ -231,6 +231,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
     return (
         <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Reservar parqueo"
             style={{
                 position: 'fixed',
                 inset: 0,

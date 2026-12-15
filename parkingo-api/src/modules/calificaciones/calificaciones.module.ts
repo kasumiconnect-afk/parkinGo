@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { PublicCalificacionesController } from './controllers/public-calificaciones.controller.js';
+import { GetCalificacionesPublicasAction } from './actions/get-calificaciones-publicas.action.js';
 import { PrismaModule } from '../../database/prisma/prisma.module.js';
 import { TenantsModule } from '../tenants/tenants.module.js';
 import { EstacionamientosModule } from '../estacionamientos/estacionamientos.module.js';
@@ -12,8 +14,9 @@ import { GetMisCalificacionesAction } from './actions/get-mis-calificaciones.act
 
 @Module({
   imports: [PrismaModule, TenantsModule, EstacionamientosModule],
-  controllers: [CalificacionesController],
+  controllers: [CalificacionesController, PublicCalificacionesController],
   providers: [
+    GetCalificacionesPublicasAction,
     {
       provide: CalificacionRepository,
       useClass: PrismaCalificacionRepository,

@@ -22,3 +22,9 @@ export interface CrearCalificacionPayload {
   puntaje: number;
   comentario: string;
 }
+
+export interface PublicReviewSummary {
+  promedio: number;
+  total: number;
+  items: Array<{ id: string; puntaje: number; comentario: string; autor: string; fechaCreado: string }>;
+}

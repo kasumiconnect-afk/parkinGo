@@ -1,5 +1,7 @@
 // src/modules/calificaciones/application/useCalificacionesMutations.ts
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { publicReviewKey } from './usePublicReviews';
+import { DRIVER_KEYS } from '../../driver/application/useDriverQueries';
 import { httpCalificacionRepository } from '../infrastructure/HttpCalificacionRepository';
 import { CALIFICACIONES_QUERY_KEYS } from './useCalificacionesQuery';
 import type { CrearCalificacionPayload, CalificacionModel } from '../domain/Calificacion';
@@ -16,6 +18,8 @@ export const useCrearCalificacionMutation = () => {
     mutationFn: (payload: CrearCalificacionPayload) =>
       httpCalificacionRepository.crear(payload),
     onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.reviews() });
+      queryClient.invalidateQueries({ queryKey: publicReviewKey(data.estacionamientoId) });
       // Invalidar las calificaciones del estacionamiento
       queryClient.invalidateQueries({
         queryKey: CALIFICACIONES_QUERY_KEYS.estacionamiento(data.estacionamientoId),

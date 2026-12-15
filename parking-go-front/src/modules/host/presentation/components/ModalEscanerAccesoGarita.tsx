@@ -10,6 +10,8 @@ import {
 } from '../../../reservas/application/usePagosReservaMutations';
 
 interface ModalEscanerAccesoGaritaProps {
+  initialToken?: string;
+  detalleReservacionId?: string;
   isOpen: boolean;
   onClose: () => void;
   estacionamientoId?: string;
@@ -23,11 +25,13 @@ export interface DispositivoCamara {
 
 export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> = ({
   isOpen,
+  initialToken,
+  detalleReservacionId,
   onClose,
   estacionamientoId,
   onAccesoConfirmado,
 }) => {
-  const [manualToken, setManualToken] = useState<string>('');
+  const [manualToken, setManualToken] = useState<string>(initialToken ?? '');
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoVerificacionAcceso | null>(null);
@@ -46,13 +50,15 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
 
   const handleProcesarToken = async (token: string) => {
     const cleanToken = token.trim();
-    if (!cleanToken) return;
+    if (!cleanToken || verificarMutation.isPending || registrarMovimientoMutation.isPending || confirmarPagoMutation.isPending) return;
+    setManualToken(cleanToken);
 
     try {
       const res = await verificarMutation.mutateAsync({
         token: cleanToken,
         qrToken: cleanToken,
         estacionamientoId,
+        detalleReservacionId,
       });
       setResultado(res);
       const totalCobro = res.montoTotal ?? 0;
@@ -202,8 +208,9 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
   }, [isOpen, onClose]);
 
   const handleCobrarEnEfectivo = async () => {
-    if (!resultado?.reservaId) return;
-    const monto = Number(montoEntregado) || resultado.montoTotal || 0;
+    if (!resultado?.valido || !resultado.reservaId || !resultado.requiereCobroEfectivo) return;
+    const monto = Number(montoEntregado);
+    if (!Number.isFinite(monto) || monto < (resultado.montoTotal ?? 0)) return;
 
     try {
       await confirmarPagoMutation.mutateAsync({
@@ -216,7 +223,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
         prev
           ? {
               ...prev,
-              mensaje: 'Pago en efectivo registrado. Acceso confirmado y barrera habilitada.',
+              mensaje: 'Pago en efectivo registrado. Puedes registrar la entrada del vehículo.',
               requiereCobroEfectivo: false,
               estadoReserva: 'CONFIRMADA',
               estadoPago: 'COMPLETADO',
@@ -233,7 +240,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
   };
 
   const handleRegistrarMovimiento = async (tipo: 'ENTRADA' | 'SALIDA') => {
-    if (!resultado?.reservaId) return;
+    if (!resultado?.valido || !resultado.reservaId || resultado.requiereCobroEfectivo || resultado.siguienteAccion !== tipo) return;
 
     try {
       await registrarMovimientoMutation.mutateAsync({
@@ -244,22 +251,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
         notas: tipo === 'ENTRADA' ? 'Ingreso validado en Garita' : 'Salida validada en Garita',
       });
 
-      const ahora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-
-      setResultado((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          mensaje:
-            tipo === 'ENTRADA'
-              ? `Ingreso vehicular registrado a las ${ahora}. Barrera habilitada y plaza marcada como OCUPADA.`
-              : `Egreso vehicular registrado a las ${ahora}. Estadía concluida y plaza liberada a DISPONIBLE.`,
-          estadoReserva: tipo === 'ENTRADA' ? 'EN_CURSO' : 'COMPLETADA',
-          siguienteAccion: tipo === 'ENTRADA' ? 'SALIDA' : null,
-          horaEntradaReal: tipo === 'ENTRADA' ? new Date().toISOString() : prev.horaEntradaReal,
-          horaSalidaReal: tipo === 'SALIDA' ? new Date().toISOString() : prev.horaSalidaReal,
-        };
-      });
+      await handleProcesarToken(manualToken);
 
       if (onAccesoConfirmado) {
         onAccesoConfirmado();
@@ -296,6 +288,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
 
   return (
     <div
+      role="dialog" aria-modal="true" aria-label="Control de acceso en garita"
       style={{
         position: 'fixed',
         inset: 0,
@@ -1138,7 +1131,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
               )}
 
               {/* Módulo Especial de Cobro en Garita (Efectivo) */}
-              {resultado.requiereCobroEfectivo && (
+              {resultado.valido && resultado.requiereCobroEfectivo && (
                 <div
                   style={{
                     marginTop: '1rem',
@@ -1210,7 +1203,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
                     <button
                       type="button"
                       onClick={handleCobrarEnEfectivo}
-                      disabled={confirmarPagoMutation.isPending}
+                      disabled={confirmarPagoMutation.isPending || !Number.isFinite(Number(montoEntregado)) || Number(montoEntregado) < totalCobro}
                       style={{
                         padding: '0.55rem 1.15rem',
                         background: '#006D36',
@@ -1238,7 +1231,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
                       ) : (
                         <i className="fa-solid fa-check-double"></i>
                       )}
-                      <span>Confirmar Cobro y Abrir Paso</span>
+                      <span>Confirmar Cobro en Efectivo</span>
                     </button>
                   </div>
 
@@ -1290,7 +1283,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
                     Control de Movimiento Vehicular
                   </span>
 
-                  {(resultado.siguienteAccion === 'ENTRADA' || resultado.estadoReserva === 'CONFIRMADA') && (
+                  {resultado.siguienteAccion === 'ENTRADA' && (
                     <button
                       type="button"
                       onClick={() => handleRegistrarMovimiento('ENTRADA')}
@@ -1317,11 +1310,11 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
                       ) : (
                         <i className="fa-solid fa-arrow-right-to-bracket" style={{ fontSize: '1rem' }}></i>
                       )}
-                      <span>Registrar ENTRADA del Vehículo (Habilitar Barrera)</span>
+                      <span>Registrar ENTRADA del Vehículo</span>
                     </button>
                   )}
 
-                  {(resultado.siguienteAccion === 'SALIDA' || resultado.estadoReserva === 'EN_CURSO') && (
+                  {resultado.siguienteAccion === 'SALIDA' && (
                     <button
                       type="button"
                       onClick={() => handleRegistrarMovimiento('SALIDA')}

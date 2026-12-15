@@ -90,6 +90,7 @@ export const ParkingOperatorSidebar: React.FC<ParkingOperatorSidebarProps> = ({
 
             {/* Navigation Menu (Exclusivamente "Mi Perfil" y "Configuración") */}
             <nav className="sidebar-nav">
+                {user?.role === 'PARKING_OPERATOR' && <Link to="/dashboard/operator/reservas" className={`nav-item ${isCurrent('/dashboard/operator/reservas') ? 'active' : ''}`} onClick={handleLinkClick} title="Reservas y acceso"><i className="fa-solid fa-ticket"></i><span>Reservas y acceso</span></Link>}
                 <div className="nav-section-label">Mi Cuenta</div>
 
                 <Link

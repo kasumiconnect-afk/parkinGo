@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
+import { GetEstacionamientoAsignadoAction } from './actions/get-estacionamiento-asignado.action.js';
+import { OperadorEstacionamientoController } from './controllers/operador-estacionamiento.controller.js';
 import { PrismaModule } from '../../database/prisma/prisma.module.js';
 import { TenantsModule } from '../tenants/tenants.module.js';
 
 import { EstacionamientosController } from './controllers/estacionamientos.controller.js';
+import { PublicEstacionamientosController } from './controllers/public-estacionamientos.controller.js';
+import { ListarCatalogoPublicoAction } from './actions/listar-catalogo-publico.action.js';
 import { AdminEstacionamientosController } from './controllers/admin-estacionamientos.controller.js';
 import { TenantHorariosController } from './controllers/tenant-horarios.controller.js';
 import { ServiciosExtrasController } from './controllers/servicios-extras.controller.js';
@@ -73,6 +77,8 @@ import { EstacionamientoProvisioningContext } from './strategies/estacionamiento
 @Module({
   imports: [PrismaModule, TenantsModule],
   controllers: [
+    OperadorEstacionamientoController,
+    PublicEstacionamientosController,
     EstacionamientosController,
     AdminEstacionamientosController,
     TenantHorariosController,
@@ -84,6 +90,8 @@ import { EstacionamientoProvisioningContext } from './strategies/estacionamiento
     EstacionamientoOperadoresController,
   ],
   providers: [
+    GetEstacionamientoAsignadoAction,
+    ListarCatalogoPublicoAction,
     {
       provide: EstacionamientoRepository,
       useClass: PrismaEstacionamientoRepository,

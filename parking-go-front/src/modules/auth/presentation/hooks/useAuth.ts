@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { useAuthStore } from '../../../../store/useAuthStore';
 import { showToast } from '../../../../core/utils/toastr';
-import { LoginUseCase } from '../../application/LoginUseCase';
+import { useLoginMutation, useVerifyTwoFactorMutation } from '../../application/useTwoFactor';
+import { authErrorMessage } from '../../application/authErrorMessage';
 import { RegisterUseCase } from '../../application/RegisterUseCase';
 import type { User } from '../../domain/User';
 import { HttpAuthRepository } from '../../infrastructure/HttpAuthRepository';
 
 const authRepository = new HttpAuthRepository();
-const loginUseCase = new LoginUseCase(authRepository);
+
 const registerUseCase = new RegisterUseCase(authRepository);
 
 export const useAuth = () => {
+    const loginMutation = useLoginMutation();
+    const verifyTwoFactorMutation = useVerifyTwoFactorMutation();
+    const [challengeToken, setChallengeToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -21,7 +25,15 @@ export const useAuth = () => {
         setError('');
         setSuccess('');
         try {
-            const user = await loginUseCase.execute(email, password);
+            const result = await loginMutation.mutateAsync({ email, password });
+            loginMutation.reset();
+            if (result.kind === 'two-factor') {
+                if (useAuthStore.getState().isAuthenticated) useAuthStore.getState().logoutState();
+                setChallengeToken(result.challengeToken);
+                return null;
+            }
+            setChallengeToken(null);
+            const user = result.user;
             if (user.token) {
                 loginState(user, user.token);
             }
@@ -35,8 +47,26 @@ export const useAuth = () => {
             showToast.error(message, 'Error de autenticación');
             return null;
         } finally {
+            loginMutation.reset();
             setLoading(false);
         }
+    };
+
+    const verifyTwoFactor = async (code: string): Promise<User | null> => {
+        if (!challengeToken) return null;
+        setLoading(true); setError(''); setSuccess('');
+        try {
+            const user = await verifyTwoFactorMutation.mutateAsync({ challengeToken, code });
+            verifyTwoFactorMutation.reset();
+            if (!user.token) throw new Error('No se recibió una sesión válida.');
+            loginState(user, user.token);
+            setChallengeToken(null);
+            setSuccess('Verificación completada. Redirigiendo…');
+            return user;
+        } catch (err: unknown) {
+            setError(authErrorMessage(err, 'Código inválido o vencido. Puedes volver a iniciar sesión.'));
+            return null;
+        } finally { verifyTwoFactorMutation.reset(); setLoading(false); }
     };
 
     const register = async (userData: Omit<User, 'isLoggedIn' | 'createdAt'> & { password: string }): Promise<User | null> => {
@@ -109,6 +139,8 @@ export const useAuth = () => {
 
     return {
         login,
+        challengeToken, verifyTwoFactor,
+        cancelTwoFactor: () => { setChallengeToken(null); setError(''); setSuccess(''); verifyTwoFactorMutation.reset(); },
         register,
         verifyOtp,
         resendOtp,
