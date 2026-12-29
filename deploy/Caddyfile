@@ -1,0 +1,27 @@
+{
+    email {$ACME_EMAIL}
+}
+{$SITE_HOST} {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Frame-Options DENY
+        -Server
+    }
+    handle /healthz {
+        respond "ok" 200
+    }
+    handle /api/docs* {
+        respond 404
+    }
+    @backend path /api /api/* /uploads/* /socket.io /socket.io/* /realtime /realtime/*
+    handle @backend {
+        reverse_proxy api:3000
+    }
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
