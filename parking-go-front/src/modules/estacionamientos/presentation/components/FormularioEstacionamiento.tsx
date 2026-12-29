@@ -489,6 +489,7 @@ export const FormularioEstacionamiento: React.FC<FormularioEstacionamientoProps>
               type="text"
               value={nombre}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNombre(e.target.value)}
+              aria-describedby="parking-register-name-help"
               placeholder="Ej. Estacionamiento Central San Martín"
               required
               disabled={isLoading}
@@ -503,6 +504,7 @@ export const FormularioEstacionamiento: React.FC<FormularioEstacionamientoProps>
                 outline: 'none',
               }}
             />
+            <small id="parking-register-name-help">Elige un nombre que distinga tu parqueo. Al guardar se comprueban coincidencias, ignorando mayúsculas, acentos y espacios sobrantes.</small>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', width: '100%' }}>

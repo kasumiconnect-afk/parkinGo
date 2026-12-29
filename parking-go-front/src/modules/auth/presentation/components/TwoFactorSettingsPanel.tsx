@@ -8,11 +8,12 @@ export function TwoFactorSettingsPanel() {
   const [password, setPassword] = useState('');
   const [disabling, setDisabling] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageError, setMessageError] = useState(false);
   const busy = setup.isPending || enable.isPending || disable.isPending;
   async function prepare() {
-    setMessage(''); setCode('');
+    setMessage(''); setMessageError(false); setCode('');
     try { await setup.mutateAsync(); }
-    catch (error: unknown) { setMessage(authErrorMessage(error, 'No se pudo preparar el segundo factor.')); }
+    catch (error: unknown) { setMessageError(true); setMessage(authErrorMessage(error, 'No se pudo preparar el segundo factor.')); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +44,6 @@ export function TwoFactorSettingsPanel() {
         <button className="btn btn-outline" type="button" disabled={busy} onClick={() => { setup.reset(); setDisabling(false); setCode(''); setPassword(''); setMessage(''); }}>Cancelar configuración</button>
       </form>}
     </>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role={messageError ? 'alert' : 'status'} style={{color:messageError ? '#B91C1C' : '#006D36'}}>{message}</p>}
   </section>;
 }

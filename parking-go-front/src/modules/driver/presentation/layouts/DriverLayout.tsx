@@ -1,3 +1,5 @@
+import { DriverReservationReminders } from '../../../reservas/presentation/components/ReservationReminders';
+import { ReservationNotices } from '../../../reservas/presentation/components/ReservationNotices';
 // src/modules/driver/presentation/layouts/DriverLayout.tsx
 import React, { useState } from 'react';
 import { useAuthStore } from '../../../../store/useAuthStore';
@@ -123,33 +125,7 @@ export const DriverLayout: React.FC<DriverLayoutProps> = ({
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        {/* Campana de Notificaciones */}
-                        <button
-                            type="button"
-                            className="icon-btn"
-                            title="Notificaciones"
-                            style={{
-                                background: 'transparent',
-                                border: 'none',
-                                fontSize: '1.15rem',
-                                color: 'var(--text-muted)',
-                                cursor: 'pointer',
-                                position: 'relative',
-                            }}
-                        >
-                            <i className="fa-regular fa-bell"></i>
-                            <span
-                                style={{
-                                    position: 'absolute',
-                                    top: '2px',
-                                    right: '2px',
-                                    width: '8px',
-                                    height: '8px',
-                                    borderRadius: '50%',
-                                    background: '#EF4444',
-                                }}
-                            ></span>
-                        </button>
+                        <ReservationNotices onOpenReservation={()=>onSelectView('mis-reservas')}/>
 
                         {/* Perfil del Conductor */}
                         <div
@@ -190,6 +166,7 @@ export const DriverLayout: React.FC<DriverLayoutProps> = ({
 
                 {/* Content Canvas */}
                 <main style={{ padding: '1.5rem', flexGrow: 1, maxWidth: '1440px', width: '100%', margin: '0 auto', background: 'var(--bg-primary)' }}>
+                    <DriverReservationReminders onOpenReservations={()=>onSelectView('mis-reservas')}/>
                     {children}
                 </main>
             </div>

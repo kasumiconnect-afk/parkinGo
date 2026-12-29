@@ -1,3 +1,4 @@
+import { useAuthStore } from '../../../store/useAuthStore';
 // src/modules/parking-admin/application/useParkingAdminQueries.ts
 import { useQuery } from '@tanstack/react-query';
 import { parkingAdminRepository } from '../infrastructure/HttpParkingAdminRepository';
@@ -10,22 +11,25 @@ export const PARKING_ADMIN_KEYS = {
 };
 
 export const useParkingOperatorsQuery = () => {
+    const userId=useAuthStore(state=>state.user?.id);
     return useQuery<ParkingOperator[]>({
-        queryKey: PARKING_ADMIN_KEYS.operators,
+        queryKey: [...PARKING_ADMIN_KEYS.operators,userId],
+        enabled:Boolean(userId),
         queryFn: () => parkingAdminRepository.getOperators(),
-        staleTime: 1000 * 60 * 3, // 3 minutos
+        staleTime: 15000, refetchInterval:30000,
     });
 };
 
 export const useOperatorReportQuery = (
     operatorId: string,
     period: 'today' | 'week' | 'month',
-    branchId = '101',
+    branchId = '',
     enabled = true
 ) => {
+    const userId=useAuthStore(state=>state.user?.id);
     return useQuery<OperatorPerformanceReport>({
-        queryKey: PARKING_ADMIN_KEYS.operatorReport(operatorId, period, branchId),
+        queryKey: [...PARKING_ADMIN_KEYS.operatorReport(operatorId, period, branchId),userId],
         queryFn: () => parkingAdminRepository.getOperatorReport(operatorId, period, branchId),
-        enabled: Boolean(operatorId) && enabled,
+        enabled: Boolean(operatorId && userId) && enabled,
     });
 };

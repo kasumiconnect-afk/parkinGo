@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import { useState } from 'react';
 import { useAuthStore } from '../../../../store/useAuthStore';
 import { showToast } from '../../../../core/utils/toastr';
@@ -38,13 +39,13 @@ export const useAuth = () => {
                 loginState(user, user.token);
             }
             setSuccess('¡Inicio de sesión exitoso! Redirigiendo a tu panel...');
-            showToast.success('¡Bienvenido de nuevo! Redirigiendo a tu panel...', 'Sesión iniciada');
+            showToast.success('¡Bienvenido de nuevo! Redirigiendo a tu panel...', 'Acceso');
             return user;
         } catch (err: unknown) {
             const e = err as Error;
             const message = e.message || 'Error al iniciar sesión';
             setError(message);
-            showToast.error(message, 'Error de autenticación');
+            showToast.error(feedbackError(err, 'No se pudo completar la operación. Revisa los datos e inténtalo nuevamente.'), 'Acceso');
             return null;
         } finally {
             loginMutation.reset();
@@ -102,7 +103,7 @@ export const useAuth = () => {
                 const pendingMessage =
                     '¡Correo verificado con éxito! Tu cuenta está siendo revisada por un administrador. Una vez aprobada, se te permitirá el acceso.';
                 setSuccess(pendingMessage);
-                showToast.success(pendingMessage, 'Cuenta en revisión');
+                showToast.success(pendingMessage, 'Acceso');
             }
             return user;
         } catch (err: unknown) {

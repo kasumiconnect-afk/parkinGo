@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import React, { useState, useEffect } from 'react';
 import { useSettingsStore } from '../../../../store/useSettingsStore';
 import type { User } from '../../domain/User';
@@ -20,6 +21,7 @@ export const SharedProfilePanel: React.FC<SharedProfilePanelProps> = ({
     onUpdateProfile,
     isUpdating,
 }) => {
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [firstName, setFirstName] = useState(user?.firstName || '');
     const openSettings = useSettingsStore((state) => state.openSettings);
     const [lastName, setLastName] = useState(user?.lastName || '');
@@ -44,13 +46,15 @@ export const SharedProfilePanel: React.FC<SharedProfilePanelProps> = ({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onUpdateProfile({
+        if (isUpdating) return;
+        setSaveError(null);
+        try { await onUpdateProfile({
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             phone: phone.trim() || undefined,
             gender,
             birthDate: birthDate || undefined,
-        });
+        }); } catch (error: unknown) { setSaveError(feedbackError(error, 'No se pudo guardar el perfil.')); }
     };
 
     const userInitials = (user?.fullname || `${firstName} ${lastName}`)
@@ -172,6 +176,7 @@ export const SharedProfilePanel: React.FC<SharedProfilePanelProps> = ({
                 </div>
 
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                {saveError && <p style={{color:'#B91C1C'}}>{saveError}</p>}
                     {/* Fila 1: Nombres y Apellidos */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
                         <div>

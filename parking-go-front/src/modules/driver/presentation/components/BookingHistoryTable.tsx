@@ -115,7 +115,7 @@ export const BookingHistoryTable: React.FC<BookingHistoryTableProps> = ({
                         {filteredBookings.length === 0 ? (
                             <tr>
                                 <td colSpan={7} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.82rem' }}>
-                                    No se encontraron registros de reservas en el historial.
+                                    {bookings.length === 0 ? 'Todavía no tienes reservas registradas. Busca un parqueo para crear tu primera reserva.' : 'No hay reservas que coincidan con los filtros. Limpia o modifica la búsqueda por código, parqueo o placa para revisar el historial.'}
                                 </td>
                             </tr>
                         ) : (
@@ -503,7 +503,7 @@ export const BookingHistoryTable: React.FC<BookingHistoryTableProps> = ({
                                             Auditoría de Control de Acceso (Garita)
                                         </span>
                                         <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B' }}>
-                                            Duración: <strong>{b.durationHours} Horas</strong>
+                                            Duración: <strong>{b.boletaOriginal?.modalidad === 'DIA' ? `${b.durationHours / 24} Días` : `${b.durationHours} Horas`}</strong>
                                         </span>
                                     </div>
 

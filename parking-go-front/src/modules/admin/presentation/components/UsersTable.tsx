@@ -1,3 +1,5 @@
+import { confirmAction } from '../../../../core/utils/confirmAction';
+import { showToast } from '../../../../core/utils/toastr';
 // src/modules/admin/presentation/components/UsersTable.tsx
 import { useState } from 'react';
 import type { AdminUser } from '../../domain/AdminUser';
@@ -257,7 +259,7 @@ export const UsersTable = ({ users, loading, onToggleStatus }: UsersTableProps) 
                                             <button
                                                 style={{ background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '0.25rem 0.4rem', color: '#64748b', cursor: 'pointer' }}
                                                 title="Ver detalle"
-                                                onClick={() => alert(`Detalles de ${user.fullname || user.email}\nC.I.: ${user.ci}`)}
+                                                onClick={() => void confirmAction({ title: 'Ficha de usuario', message: `Detalles de ${user.fullname || user.email}\nC.I.: ${user.ci}`, confirmLabel: 'Cerrar', danger: false, informational: true })}
                                             >
                                                 <i className="fa-regular fa-eye" style={{ fontSize: '0.72rem' }}></i>
                                             </button>
@@ -265,7 +267,7 @@ export const UsersTable = ({ users, loading, onToggleStatus }: UsersTableProps) 
                                             <button
                                                 style={{ background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '0.25rem 0.4rem', color: '#64748b', cursor: 'pointer' }}
                                                 title="Editar"
-                                                onClick={() => alert(`Editar usuario: ${user.email}`)}
+                                                onClick={() => showToast.warning('Usa la gestión de usuarios para editar esta cuenta.')}
                                             >
                                                 <i className="fa-regular fa-pen-to-square" style={{ fontSize: '0.72rem' }}></i>
                                             </button>

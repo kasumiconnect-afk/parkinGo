@@ -5,10 +5,11 @@ import { normalizeSystemRole } from '../../auth/domain/roleRouting';
 import { validParkingId } from '../../auth/domain/reservationNavigation';
 import { driverRepository } from '../infrastructure/HttpDriverRepository';
 import type { DriverParking } from '../domain/DriverParking';
+import { reservationRates } from '../domain/reservationRates';
 
 export function canStartReservation(parking: DriverParking): boolean {
   return parking.availableSpots > 0 && Boolean(parking.spaces?.some(space => space.status === 'DISPONIBLE'))
-    && Boolean(parking.tarifas?.some(rate => rate.modalidad === 'HORA' && Number.isFinite(rate.monto) && rate.monto >= 0));
+    && reservationRates(parking).length > 0;
 }
 
 export function useReservationEntry() {
@@ -28,7 +29,7 @@ export function useReservationEntry() {
     : query.isFetching || query.isPending ? 'Comprobando disponibilidad del parqueo seleccionado…'
     : query.error ? 'No pudimos comprobar el parqueo. Inténtalo nuevamente.'
     : !query.data ? 'El parqueo ya no está disponible en el catálogo.'
-    : !parking ? 'El parqueo no tiene plazas disponibles o una tarifa por hora habilitada.' : null;
+    : !parking ? 'El parqueo no tiene plazas disponibles o una tarifa por hora o día habilitada.' : null;
   return {
     requested: Boolean(requested), parking, message, error: query.error,
     refetch: query.refetch,

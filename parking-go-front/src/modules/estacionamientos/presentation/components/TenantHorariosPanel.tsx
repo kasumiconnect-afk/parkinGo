@@ -1,8 +1,13 @@
+import { QueryContent } from '../../../../core/query/QueryContent';
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import type { HorarioItemPayload } from '../../domain/Estacionamiento';
 import { HorariosSemanaPicker } from './HorariosSemanaPicker';
-import { useTenantsQuery, useTenantHorariosQuery } from '../../../tenants/application/useTenantsQuery';
+import {
+  useTenantsQuery,
+  useTenantHorariosQuery,
+} from '../../../tenants/application/useTenantsQuery';
 import { useActualizarTenantHorariosMutation } from '../../../tenants/application/useTenantsMutations';
 import { showToast } from '../../../../core/utils/toastr';
 
@@ -22,7 +27,8 @@ const DEFAULT_HORARIOS: HorarioItemPayload[] = [
 export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
   onSuccess,
 }) => {
-  const { data: tenants = [], isLoading: isLoadingTenants } = useTenantsQuery();
+  const tenantsQuery = useTenantsQuery();
+  const { data: tenants = [], isLoading: isLoadingTenants } = tenantsQuery;
   const [selectedTenantId, setSelectedTenantId] = useState<string>('');
 
   // Auto-seleccionar primer tenant si existe
@@ -32,15 +38,14 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
     }
   }, [tenants, selectedTenantId]);
 
-  const {
-    data: tenantHorarios = [],
-    isLoading: isLoadingHorarios,
-  } = useTenantHorariosQuery(selectedTenantId);
+  const horariosQuery = useTenantHorariosQuery(selectedTenantId);
+  const { data: tenantHorarios = [], isLoading: isLoadingHorarios } =
+    horariosQuery;
 
   const actualizarMutation = useActualizarTenantHorariosMutation();
-  const [horarios, setHorarios] = useState<HorarioItemPayload[]>(DEFAULT_HORARIOS);
+  const [horarios, setHorarios] =
+    useState<HorarioItemPayload[]>(DEFAULT_HORARIOS);
   const [formError, setFormError] = useState<string | null>(null);
-  const [localSuccess, setLocalSuccess] = useState<string | null>(null);
 
   // Sincronizar horarios cuando carguen los del tenant
   useEffect(() => {
@@ -53,16 +58,25 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      tenantsQuery.isError ||
+      horariosQuery.isError ||
+      horariosQuery.isPending
+    )
+      return;
     setFormError(null);
-    setLocalSuccess(null);
 
     if (!selectedTenantId) {
-      setFormError('Por favor selecciona una empresa (Tenant) para guardar sus horarios.');
+      setFormError(
+        'Por favor selecciona una empresa (Tenant) para guardar sus horarios.',
+      );
       return;
     }
 
     if (horarios.length === 0) {
-      setFormError('Debes configurar el horario de atención para al menos un día (*).');
+      setFormError(
+        'Debes configurar el horario de atención para al menos un día (*).',
+      );
       return;
     }
 
@@ -73,12 +87,10 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
       });
       const selectedTenant = tenants.find((t) => t.id === selectedTenantId);
       const msg = `¡Horarios de atención guardados exitosamente para ${selectedTenant?.nombre || 'la empresa'}!`;
-      setLocalSuccess(msg);
-      showToast.success(msg, 'Horarios Actualizados');
+      showToast.success(msg, 'Horarios');
       if (onSuccess) {
         onSuccess(msg);
       }
-      setTimeout(() => setLocalSuccess(null), 4000);
     } catch (err: unknown) {
       const errorMsg =
         axios.isAxiosError(err) && err.response?.data?.message
@@ -87,7 +99,7 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
             : err.response.data.message
           : 'Ocurrió un error al actualizar los horarios de la empresa.';
       setFormError(errorMsg);
-      showToast.error(errorMsg, 'Error');
+      showToast.error(feedbackError(err, errorMsg), 'Horarios');
     }
   };
 
@@ -102,7 +114,10 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
           padding: '3rem 2rem',
         }}
       >
-        <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '2rem', color: '#006D36' }}></i>
+        <i
+          className="fa-solid fa-spinner fa-spin"
+          style={{ fontSize: '2rem', color: '#006D36' }}
+        ></i>
         <p style={{ marginTop: '1rem', color: '#64748B', fontSize: '0.88rem' }}>
           Cargando empresas asociadas a tu cuenta...
         </p>
@@ -110,6 +125,24 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
     );
   }
 
+  if (tenantsQuery.isError)
+    return (
+      <QueryContent
+        label="las empresas para configurar horarios"
+        loading={false}
+        failed
+        onRetry={() => void tenantsQuery.refetch()}
+      />
+    );
+  if (selectedTenantId && (horariosQuery.isPending || horariosQuery.isError))
+    return (
+      <QueryContent
+        label="los horarios guardados"
+        loading={horariosQuery.isPending}
+        failed={horariosQuery.isError}
+        onRetry={() => void horariosQuery.refetch()}
+      />
+    );
   if (tenants.length === 0) {
     return (
       <div
@@ -138,7 +171,14 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
         >
           <i className="fa-solid fa-building"></i>
         </div>
-        <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.15rem', fontWeight: 800, color: '#0F172A' }}>
+        <h3
+          style={{
+            margin: '0 0 0.5rem 0',
+            fontSize: '1.15rem',
+            fontWeight: 800,
+            color: '#0F172A',
+          }}
+        >
           No tienes ninguna empresa (Tenant) registrada
         </h3>
         <p
@@ -150,7 +190,8 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
             lineHeight: 1.5,
           }}
         >
-          Para configurar y gestionar horarios de atención, primero debes registrar una empresa en el módulo de Empresas / Tenants.
+          Primero registra tu parqueo desde Mis Estacionamientos. Cuando tenga
+          una empresa asociada, vuelve aquí para revisar y guardar sus horarios.
         </p>
       </div>
     );
@@ -163,7 +204,13 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
       <form onSubmit={handleSave} className="tenant-form-panel">
         {/* Header */}
         <div className="tenant-form-header">
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.65rem',
+            }}
+          >
             <div
               style={{
                 width: '36px',
@@ -182,11 +229,30 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
               <i className="fa-solid fa-clock"></i>
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: '1.05rem',
+                  fontWeight: 800,
+                  color: '#0F172A',
+                  lineHeight: 1.3,
+                }}
+              >
                 Configuración de Horarios por Empresa
               </h3>
-              <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4 }}>
-                Define los horarios oficiales de tu empresa. Los estacionamientos creados bajo esta empresa adoptarán estos horarios de atención.
+              <p
+                style={{
+                  margin: '0.2rem 0 0 0',
+                  fontSize: '0.78rem',
+                  color: '#64748B',
+                  lineHeight: 1.4,
+                }}
+              >
+                Revisa los horarios guardados y pulsa Guardar para confirmar los
+                cambios. Si todavía no hay horarios, los valores iniciales son
+                una propuesta que debes revisar antes de guardar. El ingreso
+                previsto debe estar dentro del horario; se permiten estadías
+                nocturnas.
               </p>
             </div>
           </div>
@@ -207,13 +273,18 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
                 marginBottom: '0.4rem',
               }}
             >
-              <i className="fa-solid fa-building" style={{ color: '#006D36' }}></i>
+              <i
+                className="fa-solid fa-building"
+                style={{ color: '#006D36' }}
+              ></i>
               <span>Empresa / Tenant a Configurar</span>
             </label>
             <div style={{ position: 'relative' }}>
               <select
                 value={selectedTenantId}
-                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedTenantId(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                  setSelectedTenantId(e.target.value)
+                }
                 disabled={actualizarMutation.isPending}
                 style={{
                   width: '100%',
@@ -232,7 +303,8 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
               >
                 {tenants.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.nombre} {t.nit ? `· NIT: ${t.nit}` : ''} {t.razonSocial ? `(${t.razonSocial})` : ''}
+                    {t.nombre} {t.nit ? `· NIT: ${t.nit}` : ''}{' '}
+                    {t.razonSocial ? `(${t.razonSocial})` : ''}
                   </option>
                 ))}
               </select>
@@ -250,8 +322,16 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
               </div>
             </div>
             {selectedTenant && (
-              <span style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '0.3rem', display: 'block' }}>
-                Estableciendo los horarios de atención para: <strong>{selectedTenant.nombre}</strong>.
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  color: '#64748B',
+                  marginTop: '0.3rem',
+                  display: 'block',
+                }}
+              >
+                Estableciendo los horarios de atención para:{' '}
+                <strong>{selectedTenant.nombre}</strong>.
               </span>
             )}
           </div>
@@ -276,31 +356,21 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
             </div>
           )}
 
-          {localSuccess && (
-            <div
-              style={{
-                background: '#ECFDF5',
-                color: '#065F46',
-                border: '1px solid #A7F3D0',
-                borderRadius: '6px',
-                padding: '0.75rem 1rem',
-                fontSize: '0.82rem',
-                marginBottom: '1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-              }}
-            >
-              <i className="fa-solid fa-circle-check" style={{ color: '#059669' }}></i>
-              <span>{localSuccess}</span>
-            </div>
-          )}
-
           {/* Horarios Picker */}
           <div style={{ marginBottom: '1.5rem' }}>
             {isLoadingHorarios ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.85rem' }}>
-                <i className="fa-solid fa-spinner fa-spin" style={{ color: '#006D36', marginRight: '0.5rem' }}></i>
+              <div
+                style={{
+                  padding: '1.5rem',
+                  textAlign: 'center',
+                  color: '#64748B',
+                  fontSize: '0.85rem',
+                }}
+              >
+                <i
+                  className="fa-solid fa-spinner fa-spin"
+                  style={{ color: '#006D36', marginRight: '0.5rem' }}
+                ></i>
                 Cargando horarios de la empresa...
               </div>
             ) : (
@@ -334,7 +404,9 @@ export const TenantHorariosPanel: React.FC<TenantHorariosPanelProps> = ({
                 padding: '0.65rem 1.4rem',
                 fontWeight: 700,
                 fontSize: '0.88rem',
-                cursor: actualizarMutation.isPending ? 'not-allowed' : 'pointer',
+                cursor: actualizarMutation.isPending
+                  ? 'not-allowed'
+                  : 'pointer',
                 opacity: actualizarMutation.isPending ? 0.7 : 1,
                 display: 'inline-flex',
                 alignItems: 'center',

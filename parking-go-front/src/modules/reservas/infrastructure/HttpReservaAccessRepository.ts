@@ -1,10 +1,18 @@
-import { parkingoApi } from '../../../core/api/parkingoApi';
+import { parkingoApi, BACKEND_URL } from '../../../core/api/parkingoApi';
 import type { BoletaReserva } from '../../driver/domain/DriverBooking';
 import type { ReservaAccessRepository, IniciarPagoPayload, IniciarPagoResponse, ConfirmarPagoPayload, VerificarAccesoPayload, ResultadoVerificacionAcceso, RegistrarMovimientoPayload } from '../domain/ReservaAccess';
 
 export class HttpReservaAccessRepository implements ReservaAccessRepository {
+  async getReserva(id: string): Promise<BoletaReserva> { return (await parkingoApi.get<BoletaReserva>(`/reservas/${id}`)).data; }
   async iniciarPago({ reservaId, metodoPago }: IniciarPagoPayload): Promise<IniciarPagoResponse> {
-    return (await parkingoApi.post<IniciarPagoResponse>(`/reservas/${reservaId}/iniciar-pago`, { metodoPago })).data;
+    const data = (await parkingoApi.post<IniciarPagoResponse>(`/reservas/${reservaId}/iniciar-pago`, { metodoPago })).data;
+    if (data.metodoPago === 'QR') {
+      if (!data.qrData?.imagenUrl || data.confirmacionManual !== true) throw new Error('No se recibió un QR bancario estático válido.');
+      const url = new URL(data.qrData.imagenUrl, BACKEND_URL);
+      if (url.origin !== new URL(BACKEND_URL).origin || !url.pathname.startsWith('/uploads/payment_qr/')) throw new Error('La imagen QR recibida no corresponde al servidor del parqueo.');
+      return { ...data, qrData: { ...data.qrData, imagenUrl: url.toString() } };
+    }
+    return data;
   }
 
   async confirmarPago({ reservaId, ...payload }: ConfirmarPagoPayload): Promise<BoletaReserva> {

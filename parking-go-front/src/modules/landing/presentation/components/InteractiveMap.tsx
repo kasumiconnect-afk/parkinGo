@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 import { Link } from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
@@ -49,12 +50,12 @@ export function InteractiveMap({ catalog }: { catalog: ParkingCatalogState }) {
         : <>
           <p className="public-parking-note" aria-live="polite">{mappable.length} parqueos con ubicación válida en el mapa.</p>
           {mappable.length !== catalog.parkings.length && <p role="status">Algunos parqueos no tienen una ubicación válida. Puedes consultarlos en las tarjetas.</p>}
-          {mappable.length === 0 ? <div className="public-catalog-message" role="status">No hay parqueos con ubicación válida que coincidan con los filtros.</div>
+          {mappable.length === 0 ? <div className="public-catalog-message" role="status">No hay parqueos con ubicación válida que coincidan con los filtros. Ajusta la búsqueda o revisa la vista de lista.</div>
             : <div className="public-parking-map-layout">
               <div>
                 {tileError && <p role="alert" className="public-parking-note">No se pudo cargar parte del mapa base. Los parqueos siguen disponibles en el catálogo.</p>}
                 <div className="public-parking-map-canvas" role="group" aria-label="Ubicaciones de parqueos">
-                  <MapContainer center={[mappable[0].latitude, mappable[0].longitude]} zoom={14} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+                  <MapContainer {...LEAFLET_MAP_OPTIONS} center={[mappable[0].latitude, mappable[0].longitude]} zoom={14} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
                     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={tileEvents} />
                     <MapViewport parkings={mappable} selected={selected} origin={origin} />
                     {mappable.map(parking => <Marker key={parking.id} position={[parking.latitude, parking.longitude]} icon={parking.availableSpaces > 0 ? availableIcon : fullIcon} title={parking.name} alt={`Ver ${parking.name} en el mapa`} eventHandlers={{ click: () => selectParking(parking.id) }}>

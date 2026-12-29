@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
 import React, { useState } from 'react';
 import type { EstadoEstacionamiento, EstacionamientoModel } from '../../domain/Estacionamiento';
 import { useAdminEstacionamientosQuery } from '../../application/useEstacionamientosQuery';
@@ -26,11 +28,11 @@ export const AdminSolicitudesEstacionamientosPage: React.FC = () => {
   const handleAprobar = async (id: string) => {
     try {
       await aprobarMutation.mutateAsync(id);
-      showToast.success('Estacionamiento aprobado exitosamente.', 'Aprobación Exitosa');
+      showToast.success('Estacionamiento aprobado exitosamente.', 'Solicitudes de parqueo');
       setSelectedParqueo(null);
     } catch (err) {
       console.error(err);
-      showToast.error('Error al aprobar el estacionamiento.', 'Error');
+      showToast.error(feedbackError(err, 'Error al aprobar el estacionamiento.'), 'Solicitudes de parqueo');
     }
   };
 
@@ -40,22 +42,22 @@ export const AdminSolicitudesEstacionamientosPage: React.FC = () => {
       await rechazarMutation.mutateAsync({ id: selectedToReject, motivoRechazo: motivo });
       setSelectedToReject(null);
       setSelectedParqueo(null);
-      showToast.success('Solicitud rechazada con motivo registrado.', 'Solicitud Rechazada');
+      showToast.success('Solicitud rechazada con motivo registrado.', 'Solicitudes de parqueo');
     } catch (err) {
       console.error(err);
-      showToast.error('Error al rechazar el estacionamiento.', 'Error');
+      showToast.error(feedbackError(err, 'Error al rechazar el estacionamiento.'), 'Solicitudes de parqueo');
     }
   };
 
   const handleInhabilitar = async (id: string) => {
-    if (!window.confirm('¿Estás seguro de inhabilitar este estacionamiento?')) return;
+    if (!(await confirmAction('¿Estás seguro de inhabilitar este estacionamiento?'))) return;
     try {
       await inhabilitarMutation.mutateAsync(id);
-      showToast.warning('Estacionamiento inhabilitado exitosamente.', 'Estacionamiento Inhabilitado');
+      showToast.warning('Estacionamiento inhabilitado exitosamente.', 'Solicitudes de parqueo');
       setSelectedParqueo(null);
     } catch (err) {
       console.error(err);
-      showToast.error('Error al inhabilitar el estacionamiento.', 'Error');
+      showToast.error(feedbackError(err, 'Error al inhabilitar el estacionamiento.'), 'Solicitudes de parqueo');
     }
   };
 

@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import { imageUploadError } from '../../domain/imageUploadValidation';
+import React, { useRef, useState } from 'react';
 
 interface FotosUploaderProps {
   fotos: File[];
@@ -11,12 +12,17 @@ export const FotosUploader: React.FC<FotosUploaderProps> = ({
   onChange,
   disabled = false,
 }) => {
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (disabled || !e.target.files) return;
     const newFiles = Array.from(e.target.files);
-    onChange([...fotos, ...newFiles]);
+    const selected = [...fotos, ...newFiles];
+    const error = imageUploadError(selected, 'photos');
+    setUploadError(error);
+    if (error) { e.target.value = ''; return; }
+    onChange(selected);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -33,7 +39,7 @@ export const FotosUploader: React.FC<FotosUploaderProps> = ({
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp"
         multiple
         style={{ display: 'none' }}
       />
@@ -63,10 +69,11 @@ export const FotosUploader: React.FC<FotosUploaderProps> = ({
           Haz clic aquí para seleccionar fotografías del estacionamiento
         </p>
         <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.76rem', color: 'var(--text-muted, #64748B)' }}>
-          JPG, PNG o WEBP (puedes subir fachada, plazas, accesos y señalética)
+          JPG, PNG o WEBP. Hasta 10 fotos de 5 MB por solicitud.
         </p>
       </div>
 
+      {uploadError && <p role="alert">{uploadError}</p>}
       {fotos.length > 0 && (
         <div className="photos-grid-preview">
           {fotos.map((file, idx) => {

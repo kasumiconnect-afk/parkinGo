@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import React, { useMemo, useState } from 'react';
 import axios from 'axios';
 import {
@@ -87,7 +88,7 @@ export const TenantOperadoresPanel: React.FC<TenantOperadoresPanelProps> = ({
     try {
       await asignarMutation.mutateAsync({ usuarioIds: selectedIds });
       showToast.success(
-        `${selectedIds.length} operador(es) vinculado(s) correctamente al parqueo.`,
+        `${selectedIds.length} operador(es) vinculado(s) correctamente al parqueo.`, 'Asignación de operadores',
       );
       setSelectedIds([]);
       setSearchTermDisponibles('');
@@ -97,7 +98,7 @@ export const TenantOperadoresPanel: React.FC<TenantOperadoresPanelProps> = ({
       if (axios.isAxiosError(err)) {
         msg = err.response?.data?.message || msg;
       }
-      showToast.error(msg);
+      showToast.error(feedbackError(err, msg), 'Asignación de operadores');
     }
   };
 
@@ -106,7 +107,7 @@ export const TenantOperadoresPanel: React.FC<TenantOperadoresPanelProps> = ({
     try {
       await desasignarMutation.mutateAsync(operador.id);
       showToast.success(
-        `El operador ${operador.nombreCompleto} ha sido desvinculado del parqueo.`,
+        `El operador ${operador.nombreCompleto} ha sido desvinculado del parqueo.`, 'Asignación de operadores',
       );
       setConfirmOperator(null);
     } catch (err: unknown) {
@@ -114,7 +115,7 @@ export const TenantOperadoresPanel: React.FC<TenantOperadoresPanelProps> = ({
       if (axios.isAxiosError(err)) {
         msg = err.response?.data?.message || msg;
       }
-      showToast.error(msg);
+      showToast.error(feedbackError(err, msg), 'Asignación de operadores');
     } finally {
       setDesasignandoId(null);
     }

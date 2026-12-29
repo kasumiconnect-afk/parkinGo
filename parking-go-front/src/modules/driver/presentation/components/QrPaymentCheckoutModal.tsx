@@ -1,234 +1,241 @@
-// src/modules/driver/presentation/components/QrPaymentCheckoutModal.tsx
-import React, { useState, useEffect } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import type { BoletaReserva } from '../../domain/DriverBooking';
+import { useEffect, useState } from "react";
+import type { BoletaReserva } from "../../domain/DriverBooking";
+import { useStaticQrPayment } from "../../../reservas/application/useStaticQrPayment";
+import { authErrorMessage } from "../../../auth/application/authErrorMessage";
 
 interface QrPaymentCheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
   reserva: BoletaReserva | null;
-  qrPayload?: string;
-  onConfirmPayment: (reservaId: string) => Promise<void>;
-  isConfirming?: boolean;
 }
 
-export const QrPaymentCheckoutModal: React.FC<QrPaymentCheckoutModalProps> = ({
+export function QrPaymentCheckoutModal({
   isOpen,
   onClose,
   reserva,
-  qrPayload,
-  onConfirmPayment,
-  isConfirming = false,
-}) => {
-  const [timeLeft, setTimeLeft] = useState<number>(600); // 10 minutos en segundos
-  const [copied, setCopied] = useState<boolean>(false);
-
+}: QrPaymentCheckoutModalProps) {
+  const { status, qr } = useStaticQrPayment(reserva?.id ?? "", isOpen);
+  const [now, setNow] = useState(() => Date.now());
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
   useEffect(() => {
-    if (!isOpen) {
-      setTimeLeft(600);
-      return;
-    }
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (!isOpen) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [isOpen]);
-
   if (!isOpen || !reserva) return null;
-
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
-  const timerDisplay = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-
-  const qrString = qrPayload || reserva.qrToken || `PARKINGO:QR:PAGO:${reserva.codigoReserva}:${reserva.total}:BOB`;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(qrString);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  const pending = status.data?.estado === "PENDIENTE_PAGO";
+  const confirmed = ["CONFIRMADA", "EN_CURSO", "COMPLETADA"].includes(
+    status.data?.estado ?? "",
+  );
+  const cancelled = status.data?.estado === "CANCELADA";
+  const data = qr.data?.qrData;
+  const seconds = data
+    ? Math.max(0, Math.floor((Date.parse(data.expiraEn) - now) / 1000))
+    : 0;
+  const expired = Boolean(data && seconds <= 0);
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.7)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '1rem',
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="static-qr-title"
       onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(15,23,42,.7)",
+        backdropFilter: "blur(4px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 9999,
+        padding: "1rem",
+      }}
     >
       <div
+        onClick={(event) => event.stopPropagation()}
         style={{
-          background: '#FFFFFF',
-          borderRadius: '16px',
-          width: '100%',
-          maxWidth: '460px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          overflow: 'hidden',
-          textAlign: 'center',
-          animation: 'fadeIn 0.2s ease-out',
+          background: "#FFFFFF",
+          color: "#17211B",
+          borderRadius: 16,
+          width: "100%",
+          maxWidth: 500,
+          maxHeight: "92vh",
+          overflowY: "auto",
+          boxShadow: "0 25px 50px #0004",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabecera */}
-        <div
+        <header
           style={{
-            padding: '1.25rem 1.5rem',
-            background: 'linear-gradient(135deg, #006D36 0%, #064E2B 100%)',
-            color: '#FFFFFF',
+            background: "#063D25",
+            color: "#FFFFFF",
+            padding: 20,
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 12,
           }}
         >
-          <div style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', opacity: 0.9 }}>
-            Pago Digital Interoperable
+          <div>
+            <h2 id="static-qr-title" style={{ margin: 0, fontSize: "1.2rem" }}>
+              Pago con QR bancario
+            </h2>
+            <p style={{ margin: "8px 0 0" }}>Boleta {reserva.codigoReserva}</p>
           </div>
-          <h3 style={{ margin: '0.25rem 0', fontSize: '1.2rem', fontWeight: 800 }}>
-            Escanea tu Código QR
-          </h3>
-          <p style={{ margin: 0, fontSize: '0.8rem', color: '#D1FAE5' }}>
-            Boleta {reserva.codigoReserva} • {reserva.estacionamientoNombre}
-          </p>
-        </div>
-
-        {/* Cuerpo */}
-        <div style={{ padding: '1.5rem' }}>
-          {/* Monto y Temporizador */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderRadius: '8px',
-              padding: '0.75rem 1rem',
-              marginBottom: '1.25rem',
-            }}
-          >
-            <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: '0.75rem', color: '#64748B' }}>Total a Transferir</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#006D36' }}>
-                Bs. {reserva.total.toFixed(2)}
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.75rem', color: '#64748B' }}>Expira en</div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: timeLeft < 120 ? '#EF4444' : '#0F172A' }}>
-                <i className="fa-regular fa-clock" style={{ marginRight: '0.35rem' }}></i>
-                {timerDisplay}
-              </div>
-            </div>
-          </div>
-
-          {/* Gráfico QR Generado */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              border: '2px solid #006D36',
-              borderRadius: '12px',
-              padding: '1.25rem',
-              display: 'inline-block',
-              margin: '0 auto 0.75rem auto',
-              boxShadow: '0 4px 12px rgba(0, 109, 54, 0.1)',
-            }}
-          >
-            <QRCodeSVG
-              value={qrString}
-              size={190}
-              level="M"
-              includeMargin={false}
-            />
-          </div>
-
-          <div style={{ fontSize: '0.74rem', color: '#64748B', marginBottom: '1.25rem', fontWeight: 600 }}>
-            Compatible con QR Simple Bolivia • BCP, BNB, Banco Unión y otros
-          </div>
-
-          {/* Instrucciones de Uso */}
-          <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: '1.25rem', lineHeight: 1.45 }}>
-            Abre la app de tu entidad bancaria, selecciona <strong>Pago por QR</strong> y enfoca este código para debitar <strong>Bs. {reserva.total.toFixed(2)}</strong>.
-          </div>
-
-          {/* Botón de Simulación / Confirmación Digital Inmediata */}
           <button
             type="button"
-            onClick={() => onConfirmPayment(reserva.id)}
-            disabled={isConfirming}
+            aria-label="Cerrar pago QR"
+            onClick={onClose}
             style={{
-              width: '100%',
-              padding: '0.75rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: '#006D36',
-              color: '#FFFFFF',
-              fontSize: '0.9rem',
-              fontWeight: 800,
-              cursor: isConfirming ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              boxShadow: '0 4px 6px -1px rgba(0, 109, 54, 0.3)',
-              marginBottom: '0.75rem',
+              color: "#FFFFFF",
+              background: "transparent",
+              border: 0,
+              cursor: "pointer",
+              fontSize: 24,
             }}
           >
-            {isConfirming ? (
-              <>
-                <i className="fa-solid fa-circle-notch fa-spin"></i>
-                <span>Verificando Transferencia con el Banco...</span>
-              </>
-            ) : (
-              <>
-                <i className="fa-solid fa-check-double"></i>
-                <span>Confirmar Pago Realizado</span>
-              </>
-            )}
+            ×
           </button>
-
-          {/* Opciones secundarias */}
-          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-            <button
-              type="button"
-              onClick={handleCopy}
-              style={{
-                background: '#F1F5F9',
-                border: '1px solid #CBD5E1',
-                borderRadius: '6px',
-                padding: '0.45rem 0.85rem',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: '#334155',
-                cursor: 'pointer',
-              }}
-            >
-              <i className="fa-solid fa-copy" style={{ marginRight: '0.35rem' }}></i>
-              {copied ? '¡Copiado!' : 'Copiar Token'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                background: 'transparent',
-                border: '1px solid #CBD5E1',
-                borderRadius: '6px',
-                padding: '0.45rem 0.85rem',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: '#64748B',
-                cursor: 'pointer',
-              }}
-            >
-              Pagar Después en Garita
-            </button>
-          </div>
+        </header>
+        <div
+          style={{
+            padding: 20,
+            display: "grid",
+            gap: 12,
+            overflowWrap: "anywhere",
+          }}
+        >
+          <p>
+            <strong>{reserva.estacionamientoNombre}</strong>
+          </p>
+          <p>
+            Monto exacto de esta reserva:{" "}
+            <strong>Bs. {reserva.total.toFixed(2)}</strong>
+          </p>
+          {status.isPending && (
+            <p role="status">Consultando estado de la reserva…</p>
+          )}
+          {status.isError && (
+            <div role="alert">
+              <p>
+                No pudimos consultar el estado. Verifica la reserva antes de
+                transferir.
+              </p>
+              <button onClick={() => void status.refetch()}>
+                Reintentar estado del pago
+              </button>
+            </div>
+          )}
+          {confirmed && !status.isError && (
+            <p role="status">
+              El personal del parqueo confirmó tu pago. Tu ticket de acceso ya
+              está disponible.
+            </p>
+          )}
+          {cancelled && !status.isError && (
+            <p role="alert">
+              Esta reserva está cancelada o vencida. No realices una
+              transferencia para esta boleta.
+            </p>
+          )}
+          {pending && !status.isError && (
+            <>
+              <p>
+                El QR es estático. Ingresa el monto exacto en tu aplicación
+                bancaria y verifica el destinatario antes de transferir.
+              </p>
+              {qr.isPending && <p role="status">Cargando QR del parqueo…</p>}
+              {qr.isError && (
+                <div role="alert">
+                  <p>
+                    {authErrorMessage(
+                      qr.error,
+                      "No se pudo cargar el QR. Consulta al operador antes de pagar.",
+                    )}
+                  </p>
+                  <button onClick={() => void qr.refetch()}>
+                    Reintentar QR
+                  </button>
+                </div>
+              )}
+              {data && !qr.isError && !expired && (
+                <>
+                  <p>
+                    <strong>{data.banco}</strong>
+                    <br />
+                    Destinatario: {data.titular}
+                  </p>
+                  {brokenImage === data.imagenUrl ? (
+                    <p role="alert">
+                      No se pudo mostrar la imagen bancaria. Consulta al
+                      operador antes de transferir.
+                    </p>
+                  ) : (
+                    <>
+                      <a
+                        href={data.imagenUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Abrir imagen bancaria original"
+                      >
+                        <img
+                          src={data.imagenUrl}
+                          alt="QR bancario estático del parqueo"
+                          onError={() => setBrokenImage(data.imagenUrl)}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            height: "auto",
+                            borderRadius: 8,
+                          }}
+                        />
+                      </a>
+                      <a href={data.imagenUrl} target="_blank" rel="noreferrer">
+                        Abrir imagen original para guardar o escanear
+                      </a>
+                    </>
+                  )}
+                  <p>
+                    Vigencia de la imagen bancaria: hasta{" "}
+                    {new Date(
+                      Date.parse(data.validoHasta) - 1,
+                    ).toLocaleDateString("es-BO", {
+                      timeZone: "America/La_Paz",
+                    })}
+                    .
+                  </p>
+                  <p role="timer" aria-live="off">
+                    Plazo restante para confirmar esta reserva:{" "}
+                    {Math.floor(seconds / 60)
+                      .toString()
+                      .padStart(2, "0")}
+                    :{(seconds % 60).toString().padStart(2, "0")}
+                  </p>
+                </>
+              )}
+              {expired && (
+                <p role="alert">
+                  El plazo para usar este QR en esta reserva terminó. No
+                  transfieras; consulta al operador.
+                </p>
+              )}
+              <p>
+                El pago permanece pendiente hasta que el operador compruebe el
+                abono. Mostrar un comprobante o cerrar esta ventana no acredita
+                el pago. Comunica al operador el código de tu boleta.
+              </p>
+              <button
+                className="btn btn-outline"
+                onClick={() => void status.refetch()}
+                disabled={status.isFetching}
+              >
+                Consultar confirmación del operador
+              </button>
+            </>
+          )}
+          <button className="btn btn-primary" type="button" onClick={onClose}>
+            {confirmed ? "Ver ticket de acceso" : "Volver a mi reserva"}
+          </button>
         </div>
       </div>
     </div>
   );
-};
+}

@@ -1,3 +1,4 @@
+import { ParkingNameEditor } from './ParkingNameEditor';
 import React, { useState } from 'react';
 import type { EstacionamientoModel } from '../../domain/Estacionamiento';
 import { useAuthStore } from '../../../../store/useAuthStore';
@@ -39,6 +40,7 @@ export const TenantEstadoCard: React.FC<TenantEstadoCardProps> = ({
   onDeleteRejected,
 }) => {
   const { user } = useAuthStore();
+  const [nombreActual, setNombreActual] = useState(estacionamiento.nombre);
   const isHost = user?.role === 'HOST' || user?.role === 'anfitrion';
   const [activeTab, setActiveTab] = useState<FichaTecnicaTab>(initialTab);
   const [selectedNivelIdForEspacios, setSelectedNivelIdForEspacios] = useState<string | undefined>(undefined);
@@ -339,10 +341,11 @@ export const TenantEstadoCard: React.FC<TenantEstadoCardProps> = ({
                         color: '#0F172A',
                       }}
                     >
-                      {estacionamiento.nombre}
+                      {nombreActual}
                     </h3>
                   </div>
                   <EstadoBadge estado={estacionamiento.estado} />
+                  {(isHost || user?.role === 'PARKING_ADMIN') && <ParkingNameEditor id={estacionamiento.id} nombre={nombreActual} onSaved={setNombreActual} />}
                 </div>
                 <a
                   href={googleMapsUrl}
@@ -371,7 +374,7 @@ export const TenantEstadoCard: React.FC<TenantEstadoCardProps> = ({
                 <EstacionamientoMapViewer
                   latitud={estacionamiento.latitud}
                   longitud={estacionamiento.longitud}
-                  nombre={estacionamiento.nombre}
+                  nombre={nombreActual}
                   direccion={estacionamiento.direccion}
                   height="360px"
                 />
@@ -416,7 +419,7 @@ export const TenantEstadoCard: React.FC<TenantEstadoCardProps> = ({
                     <i className="fa-solid fa-square-parking" style={{ color: '#006D36' }}></i> Nombre del Establecimiento
                   </span>
                   <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0F172A' }}>
-                    {estacionamiento.nombre}
+                    {nombreActual}
                   </div>
                 </div>
 
@@ -426,6 +429,7 @@ export const TenantEstadoCard: React.FC<TenantEstadoCardProps> = ({
                   </span>
                   <div style={{ marginTop: '0.2rem' }}>
                     <EstadoBadge estado={estacionamiento.estado} />
+
                   </div>
                 </div>
 

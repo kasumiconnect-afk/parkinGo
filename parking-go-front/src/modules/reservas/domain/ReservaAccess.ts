@@ -8,14 +8,19 @@ export interface IniciarPagoPayload {
 export interface IniciarPagoResponse {
   metodoPago: 'EFECTIVO' | 'QR';
   requiereAccionCliente: boolean;
+  confirmacionManual?: boolean;
   qrData?: {
-    qrTextoPayload: string;
+    imagenUrl: string;
+    banco: string;
+    titular: string;
+    validoHasta: string;
     expiraEn: string;
   };
   instrucciones?: string;
 }
 
 export interface ConfirmarPagoPayload {
+  confirmadoManualmente?: boolean;
   reservaId: string;
   metodoPago: 'EFECTIVO' | 'QR';
   montoEntregado?: number;
@@ -65,6 +70,7 @@ export interface RegistrarMovimientoPayload {
 }
 
 export interface ReservaAccessRepository {
+  getReserva(id: string): Promise<BoletaReserva>;
   iniciarPago(payload: IniciarPagoPayload): Promise<IniciarPagoResponse>;
   confirmarPago(payload: ConfirmarPagoPayload): Promise<BoletaReserva>;
   verificarAcceso(payload: VerificarAccesoPayload): Promise<ResultadoVerificacionAcceso>;

@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useMisServiciosExtrasQuery } from '../../application/useServiciosExtrasQuery';
@@ -94,7 +96,7 @@ export const TenantServiciosExtrasPanel: React.FC<TenantServiciosExtrasPanelProp
             precio: precioNum,
           },
         });
-        showToast.success('Servicio extra actualizado correctamente.', 'Servicios Extras');
+        showToast.success('Servicio extra actualizado correctamente.', 'Servicios extras');
       } else {
         const payload: CreateServicioExtraPayload = {
           nombre: nombreTrim,
@@ -102,7 +104,7 @@ export const TenantServiciosExtrasPanel: React.FC<TenantServiciosExtrasPanelProp
           precio: precioNum,
         };
         await crearMutation.mutateAsync(payload);
-        showToast.success('¡Nuevo servicio extra registrado exitosamente!', 'Servicios Extras');
+        showToast.success('¡Nuevo servicio extra registrado exitosamente!', 'Servicios extras');
       }
       closeModal();
     } catch (err: unknown) {
@@ -113,7 +115,7 @@ export const TenantServiciosExtrasPanel: React.FC<TenantServiciosExtrasPanelProp
             : err.response.data.message
           : 'Ocurrió un error al procesar el servicio extra.';
       setFormError(msg);
-      showToast.error(msg, 'Error');
+      showToast.error(feedbackError(err, msg), 'Servicios extras');
     }
   };
 
@@ -127,27 +129,27 @@ export const TenantServiciosExtrasPanel: React.FC<TenantServiciosExtrasPanelProp
       });
       showToast.info(
         `Servicio "${serv.nombre}" ${!serv.activo ? 'activado' : 'desactivado'}.`,
-        'Disponibilidad',
+        'Servicios extras',
       );
     } catch {
-      showToast.error('No se pudo cambiar el estado del servicio.', 'Error');
+      showToast.error('No se pudo cambiar el estado del servicio.', 'Servicios extras');
     }
   };
 
   const handleDelete = async (id: string, nombre: string) => {
-    if (!window.confirm(`¿Estás seguro de eliminar el servicio "${nombre}"? Esta acción no se puede deshacer.`)) {
+    if (!(await confirmAction(`¿Estás seguro de eliminar el servicio "${nombre}"? Esta acción no se puede deshacer.`))) {
       return;
     }
     setDeletingId(id);
     try {
       await eliminarMutation.mutateAsync(id);
-      showToast.success(`Servicio "${nombre}" eliminado.`, 'Servicios Extras');
+      showToast.success(`Servicio "${nombre}" eliminado.`, 'Servicios extras');
     } catch (err: unknown) {
       const msg =
         axios.isAxiosError(err) && err.response?.data?.message
           ? String(err.response.data.message)
           : 'Error al eliminar el servicio.';
-      showToast.error(msg, 'Error');
+      showToast.error(feedbackError(err, msg), 'Servicios extras');
     } finally {
       setDeletingId(null);
     }

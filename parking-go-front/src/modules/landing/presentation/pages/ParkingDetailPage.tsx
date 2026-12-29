@@ -18,7 +18,7 @@ export function ParkingDetailPage() {
   const { isAuthenticated, user } = useAuthStore();
   const parking = validParkingId(parkingId) ? parkings.find(item => item.id === parkingId) : null;
   const driver = normalizeSystemRole(user?.role) === 'DRIVER';
-  const reservable = parking && parking.availableSpaces > 0 && parking.rates.some(rate => rate.mode === 'HORA');
+  const reservable = parking && parking.availableSpaces > 0 && parking.rates.some(rate => (rate.mode === 'HORA' || rate.mode === 'DIA') && Number.isFinite(rate.amount) && rate.amount >= 0);
   return <><Navbar /><main className="public-parking-detail container" aria-label="Detalle del parqueo">
     <Link to="/#explorar">← Volver al catálogo</Link>
     {loading ? <p role="status">Cargando detalle del parqueo…</p>
@@ -35,7 +35,7 @@ export function ParkingDetailPage() {
           <section><h2>Tarifas</h2>{parking.rates.length ? <ul>{parking.rates.map((rate, i) => <li key={`${rate.mode}-${i}`}>Bs. {currency.format(rate.amount)} / {rateLabels[rate.mode]}</li>)}</ul> : <p>Tarifa por confirmar</p>}</section>
           <section><h2>Horarios</h2>{parking.schedules.length ? <ul>{parking.schedules.map((schedule, i) => <li key={`${schedule.day}-${i}`}>{dayLabels[schedule.day] ?? schedule.day}: {schedule.opens}–{schedule.closes}</li>)}</ul> : <p>Horario por confirmar</p>}</section>
         </div>
-        {!reservable ? <p role="status">No es posible iniciar una reserva: no hay plazas libres o tarifa por hora habilitada.</p>
+        {!reservable ? <p role="status">No es posible iniciar una reserva: no hay plazas libres o tarifa por hora o día habilitada.</p>
           : isAuthenticated && !driver ? <div role="status"><p>Las reservas desde la portada requieren una cuenta de conductor. Tu cuenta conserva sus permisos actuales.</p><Link to={getDefaultDashboardRoute(user?.role)}>Ir a mi panel</Link></div>
           : <div className="public-parking-detail-actions"><Link className="btn btn-primary" to={isAuthenticated ? reservationDashboardPath(parking.id) : reservationAuthPath(parking.id)}>Reservar este parqueo</Link>
             {!isAuthenticated && <Link className="btn btn-outline" to={reservationAuthPath(parking.id, 'register')}>Crear cuenta de conductor</Link>}

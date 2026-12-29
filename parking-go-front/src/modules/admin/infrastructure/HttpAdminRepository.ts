@@ -1,13 +1,17 @@
 // src/modules/admin/infrastructure/HttpAdminRepository.ts
 import { parkingoApi } from '../../../core/api/parkingoApi';
-import type { AdminAnalytics } from '../domain/AdminAnalytics';
+import type { AdminAnalytics, AnalyticsRepository } from '../domain/AdminAnalytics';
 import type { AdminUser, CreateAdminUserPayload } from '../domain/AdminUser';
 import type { PermissionItem, RoleWithPermissions } from '../domain/RolePermission';
 
-export class HttpAdminRepository {
-    async getGeneralAnalytics(): Promise<AdminAnalytics> {
-        const response = await parkingoApi.get<{ data: AdminAnalytics }>('/reports/general');
-        return response.data.data;
+export class HttpAdminRepository implements AnalyticsRepository {
+    async getGeneralAnalytics(year?: number): Promise<AdminAnalytics> {
+        const response = await parkingoApi.get<{ data: AdminAnalytics }>('/reports/general', { params: year ? { year } : undefined });
+        const data = response.data.data;
+        if (!data?.kpis || !Array.isArray(data.chartData?.points) || !data.networkInfo || !Number.isFinite(Date.parse(data.generatedAt)) || data.timeZone !== 'America/La_Paz') {
+            throw new Error('El servidor no devolvió un reporte válido.');
+        }
+        return data;
     }
 
     async getUsers(): Promise<AdminUser[]> {
@@ -53,10 +57,9 @@ export class HttpAdminRepository {
         if (Array.isArray(response.data)) {
             return response.data;
         }
-        if (Array.isArray((response.data as any).permissions)) {
-            return (response.data as any).permissions;
-        }
-        return (response.data as any).data?.permissions || (response.data as any).data || [];
+        const body: unknown=response.data;
+        if(typeof body==='object'&&body!==null&&'data' in body&&typeof body.data==='object'&&body.data!==null&&'permissions' in body.data&&Array.isArray(body.data.permissions)) return body.data.permissions as PermissionItem[];
+        throw new Error('La respuesta de permisos no es válida.');
     }
 
     async updateRolePermissions(roleId: string, name: string, permissionsIds: string[]): Promise<RoleWithPermissions> {

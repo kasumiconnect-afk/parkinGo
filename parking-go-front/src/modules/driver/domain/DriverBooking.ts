@@ -78,6 +78,7 @@ export interface CotizarServicioExtraItem {
 }
 
 export interface CotizarEspacioItem {
+    inicioReserva?: string;
     espacioId: string;
     duracionHoras: number;
     vehiculoId?: string;
@@ -85,6 +86,7 @@ export interface CotizarEspacioItem {
 }
 
 export interface CotizarReservaPayload {
+    modalidad?: 'HORA' | 'DIA';
     estacionamientoId: string;
     espacios: CotizarEspacioItem[];
 }
@@ -123,6 +125,7 @@ export interface CrearEspacioItem {
 }
 
 export interface CrearReservaPayload {
+    metodoPago?: 'EFECTIVO' | 'QR';
     estacionamientoId: string;
     modalidad?: 'HORA' | 'DIA' | 'MES';
     clienteId?: string;
@@ -154,6 +157,8 @@ export interface DriverBooking {
 }
 
 export interface CreateBookingPayload {
+    inicioReserva?: string;
+    modalidad?: 'HORA' | 'DIA';
     parkingId: string;
     vehiclePlate: string;
     vehiculoId?: string;

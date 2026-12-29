@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { showToast } from '../../../../core/utils/toastr';
 // src/modules/tenants/presentation/pages/TenantsManagementPage.tsx
 import { useState } from 'react';
 import { useAuthStore } from '../../../../store/useAuthStore';
@@ -34,12 +36,9 @@ export const TenantsManagementPage = () => {
     const [tenantForDeleteModal, setTenantForDeleteModal] = useState<Tenant | null>(null);
 
     // Toast de Feedback
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-    const showToast = (msg: string) => {
-        setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 3800);
-    };
+
+
 
     // Consultas remotas con TanStack Query
     const { data: tenants = [], isLoading } = useTenantsQuery();
@@ -56,17 +55,17 @@ export const TenantsManagementPage = () => {
     // Handlers
     const handleCreateTenant = async (payload: CreateTenantPayload) => {
         if (hasReachedHostLimit) {
-            showToast('Como Anfitrión particular solo tienes permitido registrar 1 empresa/propiedad.');
+            showToast.warning('Como Anfitrión particular solo tienes permitido registrar 1 empresa/propiedad.', 'Empresas');
             return;
         }
         try {
             await createMutation.mutateAsync(payload);
-            showToast(`¡Empresa "${payload.nombre}" registrada y habilitada! Se envió un correo con la confirmación.`);
+            showToast.success(`¡Empresa "${payload.nombre}" registrada y habilitada correctamente!`, 'Empresas');
             setMainTab('list');
             setSelectedTenantForEdit(null);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error al registrar la empresa';
-            showToast(msg);
+            showToast.error(feedbackError(err, msg), 'Empresas');
             throw err;
         }
     };
@@ -78,12 +77,12 @@ export const TenantsManagementPage = () => {
                 id: selectedTenantForEdit.id,
                 payload,
             });
-            showToast('Información de la empresa actualizada exitosamente.');
+            showToast.success('Información de la empresa actualizada exitosamente.', 'Empresas');
             setMainTab('list');
             setSelectedTenantForEdit(null);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error al actualizar la empresa';
-            showToast(msg);
+            showToast.error(feedbackError(err, msg), 'Empresas');
             throw err;
         }
     };
@@ -97,15 +96,15 @@ export const TenantsManagementPage = () => {
                 id: tenantForStatusModal.id,
                 estado: willBeStatus,
             });
-            showToast(
+            showToast.success(
                 willBeStatus === 'ACTIVO'
                     ? `Empresa "${tenantForStatusModal.nombre}" reactivada con éxito.`
-                    : `Empresa "${tenantForStatusModal.nombre}" dada de baja temporalmente.`
+                    : `Empresa "${tenantForStatusModal.nombre}" dada de baja temporalmente.`, 'Empresas'
             );
             setTenantForStatusModal(null);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error al cambiar estado de la empresa';
-            showToast(msg);
+            showToast.error(feedbackError(err, msg), 'Empresas');
         }
     };
 
@@ -113,41 +112,18 @@ export const TenantsManagementPage = () => {
         if (!tenantForDeleteModal) return;
         try {
             await deleteMutation.mutateAsync(tenantForDeleteModal.id);
-            showToast(`Empresa "${tenantForDeleteModal.nombre}" eliminada definitivamente del sistema.`);
+            showToast.success(`Empresa "${tenantForDeleteModal.nombre}" eliminada definitivamente del sistema.`, 'Empresas');
             setTenantForDeleteModal(null);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error al eliminar empresa del sistema';
-            showToast(msg);
+            showToast.error(feedbackError(err, msg), 'Empresas');
         }
     };
 
     return (
         <div className="tenant-page-container">
             {/* Feedback Toast */}
-            {toastMessage && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        bottom: '24px',
-                        right: '24px',
-                        zIndex: 3000,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.65rem',
-                        padding: '0.75rem 1.25rem',
-                        borderRadius: '6px',
-                        background: '#064E3B',
-                        color: '#D1FAE5',
-                        border: '1px solid #059669',
-                        boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
-                        fontSize: '0.84rem',
-                        fontWeight: 600,
-                    }}
-                >
-                    <i className="fa-solid fa-circle-check" style={{ color: '#34D399', fontSize: '1rem' }}></i>
-                    <span>{toastMessage}</span>
-                </div>
-            )}
+
 
             {/* Pestañas de Navegación (Visibles para Admin de Parqueo, Anfitrión o cuando hay una ficha de detalle abierta) */}
             {(canManageTenants || selectedTenantForView !== null) && (
@@ -182,7 +158,7 @@ export const TenantsManagementPage = () => {
                             disabled={!selectedTenantForEdit && hasReachedHostLimit}
                             onClick={() => {
                                 if (!selectedTenantForEdit && hasReachedHostLimit) {
-                                    showToast('Como Anfitrión particular solo tienes permitido registrar 1 empresa/propiedad.');
+                                    showToast.success('Como Anfitrión particular solo tienes permitido registrar 1 empresa/propiedad.', 'Empresas');
                                     return;
                                 }
                                 setSelectedTenantForEdit(null);

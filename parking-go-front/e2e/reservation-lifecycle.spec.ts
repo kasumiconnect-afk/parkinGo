@@ -135,5 +135,5 @@ test('panel de operador en móvil presenta reservas sin desbordamiento', async (
 test('parqueo sin reservas muestra estado vacío', async ({ page }) => {
   await login(page); await api(page, { empty: true });
   await page.goto('/dashboard/operator/reservas');
-  await expect(page.getByText('No hay reservas en tu parqueo.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Todavía no hay reservas', exact: true })).toBeVisible();
 });

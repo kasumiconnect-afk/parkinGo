@@ -1,5 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { HorarioItemPayload, RegistrarEstacionamientoPayload } from '../domain/Estacionamiento';
+import type {
+  HorarioItemPayload,
+  RegistrarEstacionamientoPayload,
+} from '../domain/Estacionamiento';
 import { httpEstacionamientoRepository } from '../infrastructure/HttpEstacionamientoRepository';
 import { ESTACIONAMIENTOS_QUERY_KEYS } from './useEstacionamientosQuery';
 
@@ -10,8 +13,12 @@ export const useActualizarHorariosMutation = () => {
     mutationFn: (horarios: HorarioItemPayload[]) =>
       httpEstacionamientoRepository.actualizarHorarios(horarios),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine });
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine,
+      });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -23,8 +30,12 @@ export const useRegistrarEstacionamientoMutation = () => {
     mutationFn: (payload: RegistrarEstacionamientoPayload) =>
       httpEstacionamientoRepository.registrarEstacionamiento(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine });
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine,
+      });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -33,9 +44,12 @@ export const useAprobarEstacionamientoMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => httpEstacionamientoRepository.aprobarEstacionamiento(id),
+    mutationFn: (id: string) =>
+      httpEstacionamientoRepository.aprobarEstacionamiento(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -44,10 +58,18 @@ export const useRechazarEstacionamientoMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, motivoRechazo }: { id: string; motivoRechazo: string }) =>
+    mutationFn: ({
+      id,
+      motivoRechazo,
+    }: {
+      id: string;
+      motivoRechazo: string;
+    }) =>
       httpEstacionamientoRepository.rechazarEstacionamiento(id, motivoRechazo),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -56,9 +78,12 @@ export const useInhabilitarEstacionamientoMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => httpEstacionamientoRepository.inhabilitarEstacionamiento(id),
+    mutationFn: (id: string) =>
+      httpEstacionamientoRepository.inhabilitarEstacionamiento(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -67,10 +92,15 @@ export const useSubirFotosMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (fotos: File[]) => httpEstacionamientoRepository.subirFotos(fotos),
+    mutationFn: (fotos: File[]) =>
+      httpEstacionamientoRepository.subirFotos(fotos),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine });
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine,
+      });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -79,10 +109,15 @@ export const useEliminarFotoMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (fotoId: string) => httpEstacionamientoRepository.eliminarFoto(fotoId),
+    mutationFn: (fotoId: string) =>
+      httpEstacionamientoRepository.eliminarFoto(fotoId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine });
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine,
+      });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };
@@ -91,11 +126,29 @@ export const useEliminarEstacionamientoRechazadoMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => httpEstacionamientoRepository.eliminarEstacionamientoRechazado(id),
+    mutationFn: (id: string) =>
+      httpEstacionamientoRepository.eliminarEstacionamientoRechazado(id),
     onSuccess: () => {
       queryClient.setQueryData(ESTACIONAMIENTOS_QUERY_KEYS.mine, null);
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine });
-      queryClient.invalidateQueries({ queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.mine,
+      });
+      queryClient.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
+    },
+  });
+};
+
+export const useActualizarNombreMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, nombre }: { id: string; nombre: string }) =>
+      httpEstacionamientoRepository.actualizarNombre(id, nombre),
+    onSuccess: () => {
+      void client.invalidateQueries({
+        queryKey: ESTACIONAMIENTOS_QUERY_KEYS.all,
+      });
     },
   });
 };

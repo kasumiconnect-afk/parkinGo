@@ -135,8 +135,8 @@ export const TenantsEnterpriseTable: React.FC<TenantsEnterpriseTableProps> = ({
                         {searchTerm || statusFilter !== 'ALL'
                             ? 'Intenta ajustar los criterios de búsqueda o filtros.'
                             : isParkingAdmin
-                            ? 'Aún no tienes empresas registradas. Utiliza la pestaña de registro para crear tu primer tenant.'
-                            : 'No hay tenants registrados en la plataforma.'}
+                            ? 'Aún no tienes empresas registradas. Utiliza la pestaña de registro para crear tu primera empresa.'
+                            : 'No hay empresas registradas en la plataforma. Las altas aparecerán aquí cuando sus propietarios completen el registro.'}
                     </p>
                 </div>
             ) : (

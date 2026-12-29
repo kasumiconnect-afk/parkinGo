@@ -1,3 +1,4 @@
+import { OperatorReservationReminders } from '../../../reservas/presentation/components/ReservationReminders';
 // src/modules/parking-operator/presentation/layouts/ParkingOperatorLayout.tsx
 import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router';
@@ -74,13 +75,13 @@ export const ParkingOperatorLayout: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <i className="fa-solid fa-circle-check" style={{ color: '#22C55E' }}></i>
                         <span>
-                            <strong>PUESTO DE CONTROL:</strong> Caseta de Operación Conectada |{' '}
-                            <strong>Operador de Parqueo en Turno</strong>
+                            <strong>PUESTO DE CONTROL:</strong> Panel de acceso |{' '}
+                            <strong>Operador de Parqueo</strong>
                         </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                         <i className="fa-solid fa-clock"></i> Hora local:{' '}
-                        <strong style={{ color: '#22C55E' }}>{currentTime || '11:30:00 a.m.'}</strong>
+                        <strong style={{ color: '#22C55E' }}>{currentTime || '—'}</strong>
                     </div>
                 </div>
 
@@ -92,6 +93,7 @@ export const ParkingOperatorLayout: React.FC = () => {
 
                 {/* Main Content Canvas */}
                 <main className="content-canvas" style={{ padding: '1.25rem' }}>
+                    <OperatorReservationReminders/>
                     <Outlet />
                 </main>
             </div>

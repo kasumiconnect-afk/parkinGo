@@ -27,7 +27,7 @@ export const OperatorReportModal = ({
     const activeBranch = selectedBranch || defaultBranchName;
     const activeOpId = selectedOpId || defaultOpId;
 
-    const { data: report, isLoading } = useOperatorReportQuery(
+    const { data: report, isLoading, isError, refetch } = useOperatorReportQuery(
         activeOpId,
         selectedPeriod,
         activeBranch,
@@ -160,6 +160,8 @@ export const OperatorReportModal = ({
                     </div>
 
                     {/* Report Content */}
+                    {!activeOpId && <p role="status">No hay un operador seleccionado. Registra un operador y asígnalo al parqueo desde Gestión de Operadores; después podrás consultar sus movimientos y cobros.</p>}
+                    {isError && <p role="alert">No se pudo consultar el reporte. <button onClick={()=>void refetch()}>Reintentar</button></p>}
                     {isLoading ? (
                         <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                             <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}></i>
@@ -183,22 +185,23 @@ export const OperatorReportModal = ({
                             >
                                 <i className="fa-solid fa-circle-info" style={{ color: '#F59E0B' }}></i>
                                 <span>
-                                    Los totales operativos muestran registros en 0 hasta conectar el endpoint de telemetría de turnos y caja por operador.
+                                    Cobros completados y movimientos registrados en hora de Bolivia. Los datos que no se registran se muestran como no disponibles.
                                 </span>
                             </div>
 
-                            {/* Summary Cards */}
+
+            {/* Summary Cards */}
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.85rem', marginBottom: '1.2rem' }}>
                                 <div style={{ background: 'rgba(34, 197, 94, 0.12)', border: '1px solid rgba(34, 197, 94, 0.25)', padding: '0.9rem', borderRadius: '8px' }}>
-                                    <div style={{ fontSize: '0.75rem', color: '#22C55E', fontWeight: 700 }}>TICKETS EMITIDOS</div>
+                                    <div style={{ fontSize: '0.75rem', color: '#22C55E', fontWeight: 700 }}>RESERVAS COBRADAS</div>
                                     <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#22C55E', marginTop: '0.2rem' }}>
                                         {report.totalTickets}
                                     </div>
-                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Entradas y salidas</div>
+                                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Cobros completados del período</div>
                                 </div>
 
                                 <div style={{ background: 'rgba(59, 130, 246, 0.12)', border: '1px solid rgba(59, 130, 246, 0.25)', padding: '0.9rem', borderRadius: '8px' }}>
-                                    <div style={{ fontSize: '0.75rem', color: '#3B82F6', fontWeight: 700 }}>RECAUDACIÓN EN CAJA</div>
+                                    <div style={{ fontSize: '0.75rem', color: '#3B82F6', fontWeight: 700 }}>COBROS CONFIRMADOS</div>
                                     <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#3B82F6', marginTop: '0.2rem' }}>
                                         Bs. {report.totalRevenue.toLocaleString()}
                                     </div>
@@ -208,7 +211,7 @@ export const OperatorReportModal = ({
                                 <div style={{ background: 'rgba(168, 85, 247, 0.12)', border: '1px solid rgba(168, 85, 247, 0.25)', padding: '0.9rem', borderRadius: '8px' }}>
                                     <div style={{ fontSize: '0.75rem', color: '#A855F7', fontWeight: 700 }}>TIEMPO MEDIO ATENCIÓN</div>
                                     <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#A855F7', marginTop: '0.2rem' }}>
-                                        {report.averageHandlingSeconds}s
+                                        {report.averageHandlingSeconds == null ? 'No disponible' : report.averageHandlingSeconds + 's'}
                                     </div>
                                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Por vehículo en barrera</div>
                                 </div>
@@ -221,9 +224,9 @@ export const OperatorReportModal = ({
                                 </div>
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', fontSize: '0.82rem' }}>
                                     <div><strong>Operador Titular:</strong> {report.operatorName}</div>
-                                    <div><strong>Horas Turno Cumplidas:</strong> {report.shiftHoursCompleted} hrs</div>
+                                    <div><strong>Horas Turno Cumplidas:</strong> {report.shiftHoursCompleted == null ? 'No disponible' : report.shiftHoursCompleted + ' hrs'}</div>
                                     <div><strong>Sucursal Evaluada:</strong> {report.branchName}</div>
-                                    <div><strong>Incidencias o Anulaciones:</strong> {report.incidentsReported} casos</div>
+                                    <div><strong>Incidencias o Anulaciones:</strong> {report.incidentsReported == null ? 'No disponible' : report.incidentsReported + ' casos'}</div>
                                 </div>
                             </div>
                         </div>

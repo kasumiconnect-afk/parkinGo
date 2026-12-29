@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 // src/modules/tenants/presentation/components/TenantLocationPicker.tsx
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
@@ -283,7 +284,7 @@ export const TenantLocationPicker: React.FC<TenantLocationPickerProps> = ({
                     position: 'relative',
                 }}
             >
-                <MapContainer
+                <MapContainer {...LEAFLET_MAP_OPTIONS}
                     center={coordinates ? [coordinates.lat, coordinates.lng] : defaultCenter}
                     zoom={coordinates ? 15 : 13}
                     scrollWheelZoom={false}

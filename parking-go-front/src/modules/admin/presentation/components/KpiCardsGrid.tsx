@@ -1,3 +1,5 @@
+import { formatKpiValue } from '../../domain/analyticsPresentation';
+import './GeneralReports.css';
 // src/modules/admin/presentation/components/KpiCardsGrid.tsx
 import type { AdminAnalytics } from '../../domain/AdminAnalytics';
 
@@ -10,12 +12,12 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
     if (loading) {
         return (
             <>
-                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.25rem' }}>
+                <div className="kpi-grid admin-report-kpis">
                     {Array.from({ length: 4 }).map((_, i) => (
                         <div key={i} className="card kpi-card" style={{ minHeight: '145px', opacity: 0.6 }}></div>
                     ))}
                 </div>
-                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+                <div className="kpi-grid admin-report-kpis">
                     {Array.from({ length: 4 }).map((_, i) => (
                         <div key={i} className="card kpi-card" style={{ minHeight: '145px', opacity: 0.6 }}></div>
                     ))}
@@ -29,7 +31,7 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
     return (
         <>
             {/* KPI Cards Grid - Fila 1 (4 métricas globales) */}
-            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div className="kpi-grid admin-report-kpis">
                 {/* 1. Usuarios Totales */}
                 <div className="card kpi-card" style={{ borderLeftColor: 'var(--accent-blue)' }}>
                     <div className="kpi-header">
@@ -40,10 +42,10 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                     </div>
                     <div className="kpi-body">
                         <div className="kpi-value" id="kpi-total-users">
-                            {kpis?.totalUsuarios?.value ? (typeof kpis.totalUsuarios.value === 'number' ? Number(kpis.totalUsuarios.value).toLocaleString('de-DE') : kpis.totalUsuarios.value) : '1.420'}
+                            {formatKpiValue(kpis?.totalUsuarios)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.totalUsuarios?.sublabel || 'Conductores, Admins y Dueños'}
+                            {kpis?.totalUsuarios?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -58,10 +60,10 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                     </div>
                     <div className="kpi-body">
                         <div className="kpi-value" id="kpi-parking-admins">
-                            {kpis?.adminsParqueo?.value || '95'}
+                            {formatKpiValue(kpis?.adminsParqueo)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.adminsParqueo?.sublabel || 'Registrados en la plataforma'}
+                            {kpis?.adminsParqueo?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -76,10 +78,10 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                     </div>
                     <div className="kpi-body">
                         <div className="kpi-value" id="kpi-active-parkings">
-                            {kpis?.parqueosActivos?.value || '48'}
+                            {formatKpiValue(kpis?.parqueosActivos)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.parqueosActivos?.sublabel || 'Operativos en tiempo real'}
+                            {kpis?.parqueosActivos?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -94,17 +96,17 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                     </div>
                     <div className="kpi-body">
                         <div className="kpi-value" id="kpi-total-slots">
-                            {kpis?.plazasPublicadas?.value ? (typeof kpis.plazasPublicadas.value === 'number' ? Number(kpis.plazasPublicadas.value).toLocaleString('de-DE') : kpis.plazasPublicadas.value) : '4.250'}
+                            {formatKpiValue(kpis?.plazasPublicadas)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.plazasPublicadas?.sublabel || 'Cupos totales disponibles'}
+                            {kpis?.plazasPublicadas?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* KPI Cards Grid - Fila 2 (4 métricas financieras y transaccionales) */}
-            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="kpi-grid admin-report-kpis">
                 {/* 5. Reservas Realizadas */}
                 <div className="card kpi-card" style={{ borderLeftColor: 'var(--accent-amber, #F59E0B)' }}>
                     <div className="kpi-header">
@@ -115,10 +117,10 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                     </div>
                     <div className="kpi-body">
                         <div className="kpi-value" id="kpi-transactions">
-                            {kpis?.reservasRealizadas?.value ? (typeof kpis.reservasRealizadas.value === 'number' ? Number(kpis.reservasRealizadas.value).toLocaleString('de-DE') : kpis.reservasRealizadas.value) : '38.420'}
+                            {formatKpiValue(kpis?.reservasRealizadas)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.reservasRealizadas?.sublabel || 'Transacciones procesadas'}
+                            {kpis?.reservasRealizadas?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -132,11 +134,11 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                         </div>
                     </div>
                     <div className="kpi-body">
-                        <div className="kpi-value" id="kpi-revenue">
-                            {kpis?.ingresosComisiones?.value || 'Bs. 48.290,50'}
+                        <div className={`kpi-value ${kpis?.ingresosComisiones?.availability === 'unavailable' ? 'unavailable' : ''}`} id="kpi-revenue">
+                            {formatKpiValue(kpis?.ingresosComisiones)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.ingresosComisiones?.sublabel || 'Retención 8.5% a parqueos'}
+                            {kpis?.ingresosComisiones?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -150,11 +152,11 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                         </div>
                     </div>
                     <div className="kpi-body">
-                        <div className="kpi-value" id="kpi-service-fees">
-                            {kpis?.tarifaServicio?.value || 'Bs. 14.350,00'}
+                        <div className={`kpi-value ${kpis?.tarifaServicio?.availability === 'unavailable' ? 'unavailable' : ''}`} id="kpi-service-fees">
+                            {formatKpiValue(kpis?.tarifaServicio)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.tarifaServicio?.sublabel || 'Bs. 2.50 por reserva conductor'}
+                            {kpis?.tarifaServicio?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>
@@ -168,11 +170,11 @@ export const KpiCardsGrid = ({ data, loading }: KpiCardsGridProps) => {
                         </div>
                     </div>
                     <div className="kpi-body">
-                        <div className="kpi-value" id="kpi-plans-breakdown">
-                            {kpis?.planesContratados?.value || '45 Planes'}
+                        <div className={`kpi-value ${kpis?.planesContratados?.availability === 'unavailable' ? 'unavailable' : ''}`} id="kpi-plans-breakdown">
+                            {formatKpiValue(kpis?.planesContratados)}
                         </div>
                         <div className="kpi-subtext">
-                            {kpis?.planesContratados?.sublabel || '12 Enterprise • 24 Pro • 9 Básico'}
+                            {kpis?.planesContratados?.sublabel ?? 'Información no disponible'}
                         </div>
                     </div>
                 </div>

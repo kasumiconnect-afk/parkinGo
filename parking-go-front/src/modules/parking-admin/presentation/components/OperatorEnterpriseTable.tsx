@@ -126,7 +126,7 @@ export const OperatorEnterpriseTable: React.FC<OperatorEnterpriseTableProps> = (
                             <tr>
                                 <td colSpan={4} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-dim)' }}>
                                     <i className="fa-solid fa-users-slash" style={{ fontSize: '2rem', display: 'block', marginBottom: '0.5rem' }}></i>
-                                    No se encontraron operadores registrados con los filtros aplicados.
+                                    No se encontraron operadores registrados con los filtros aplicados. Limpia los filtros o utiliza Registrar Operador para añadir personal.
                                 </td>
                             </tr>
                         ) : (
@@ -318,7 +318,7 @@ export const OperatorEnterpriseTable: React.FC<OperatorEnterpriseTableProps> = (
                 ) : paginatedOperators.length === 0 ? (
                     <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-dim)' }}>
                         <i className="fa-solid fa-users-slash" style={{ fontSize: '2rem', display: 'block', marginBottom: '0.5rem' }}></i>
-                        No se encontraron operadores registrados con los filtros aplicados.
+                        No se encontraron operadores registrados con los filtros aplicados. Limpia los filtros o utiliza Registrar Operador para añadir personal.
                     </div>
                 ) : (
                     paginatedOperators.map((op) => {

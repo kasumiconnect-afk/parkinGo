@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useMisTarifasQuery } from '../../application/useTarifasQuery';
@@ -124,7 +126,7 @@ export const TenantTarifasPanel: React.FC<TenantTarifasPanelProps> = ({
         msg = Array.isArray(responseMsg) ? responseMsg.join(', ') : responseMsg;
       }
       setFormError(msg);
-      showToast.error(msg, 'Error en Tarifa');
+      showToast.error(feedbackError(err, msg), 'Tarifas');
     }
   };
 
@@ -138,20 +140,20 @@ export const TenantTarifasPanel: React.FC<TenantTarifasPanelProps> = ({
       });
       showToast.info(
         `Tarifa marcada como ${nuevoEstado === 'ACTIVO' ? 'ACTIVA' : 'INACTIVA'}.`,
-        'Estado de Tarifa',
+        'Tarifas',
       );
     } catch (err: unknown) {
       let msg = 'No se pudo cambiar el estado de la tarifa.';
       if (axios.isAxiosError(err) && err.response?.data?.message) {
         msg = err.response.data.message;
       }
-      showToast.error(msg, 'Error');
+      showToast.error(feedbackError(err, msg), 'Tarifas');
     }
   };
 
   const handleDelete = async (id: string) => {
     if (readOnly) return;
-    if (!window.confirm('¿Confirmas que deseas eliminar permanentemente esta tarifa?')) {
+    if (!(await confirmAction('¿Confirmas que deseas eliminar permanentemente esta tarifa?'))) {
       return;
     }
     setDeletingId(id);
@@ -163,7 +165,7 @@ export const TenantTarifasPanel: React.FC<TenantTarifasPanelProps> = ({
       if (axios.isAxiosError(err) && err.response?.data?.message) {
         msg = err.response.data.message;
       }
-      showToast.error(msg, 'Error');
+      showToast.error(feedbackError(err, msg), 'Tarifas');
     } finally {
       setDeletingId(null);
     }
@@ -349,7 +351,7 @@ export const TenantTarifasPanel: React.FC<TenantTarifasPanelProps> = ({
               No hay tarifas configuradas
             </h4>
             <p style={{ margin: '0 0 1rem 0', fontSize: '0.78rem', color: '#64748B', maxWidth: '380px', marginInline: 'auto' }}>
-              Registra esquemas de cobro por hora, día o abono mensual para que los conductores conozcan el costo del servicio.
+              Configura una tarifa activa por hora o día para permitir reservas públicas. Las reservas mensuales todavía no están habilitadas en el recorrido público.
             </p>
             {!readOnly && (
               <button

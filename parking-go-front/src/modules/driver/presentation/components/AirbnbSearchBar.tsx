@@ -9,6 +9,7 @@ interface AirbnbSearchBarProps {
     selectedVehiclePlate: string;
     onSelectVehicle: (plate: string) => void;
     durationLabel: string;
+    emptyVehiclesLabel?: string;
     onOpenDurationModal?: () => void;
     onSearchSubmit?: () => void;
 }
@@ -20,6 +21,7 @@ export const AirbnbSearchBar: React.FC<AirbnbSearchBarProps> = ({
     selectedVehiclePlate,
     onSelectVehicle,
     durationLabel,
+    emptyVehiclesLabel = 'Sin vehículos registrados',
     onOpenDurationModal,
     onSearchSubmit,
 }) => {
@@ -114,7 +116,7 @@ export const AirbnbSearchBar: React.FC<AirbnbSearchBarProps> = ({
                             textOverflow: 'ellipsis',
                         }}
                     >
-                        {durationLabel || 'Hoy • 2 Horas'}
+                        {durationLabel || 'Se define al reservar'}
                     </span>
                 </div>
 
@@ -153,7 +155,7 @@ export const AirbnbSearchBar: React.FC<AirbnbSearchBarProps> = ({
                         }}
                     >
                         {vehicles.length === 0 ? (
-                            <option value="">Sin vehículos registrados</option>
+                            <option value="">{emptyVehiclesLabel}</option>
                         ) : (
                             vehicles.map((v) => (
                                 <option key={v.id} value={v.plate}>

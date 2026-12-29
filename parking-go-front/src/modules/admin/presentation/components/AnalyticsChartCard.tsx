@@ -1,30 +1,22 @@
 // src/modules/admin/presentation/components/AnalyticsChartCard.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import type { MonthlyDataPoint } from '../../domain/AdminAnalytics';
+import type { AnalyticsRange } from '../../domain/analyticsPresentation';
 
 interface AnalyticsChartCardProps {
-    points?: MonthlyDataPoint[];
+    points: MonthlyDataPoint[];
+    year: number;
+    currentYear: number;
+    range: AnalyticsRange;
+    onRangeChange: (range: AnalyticsRange) => void;
+    onYearChange: (year: number) => void;
 }
 
-export const AnalyticsChartCard = ({ points = [] }: AnalyticsChartCardProps) => {
+export const AnalyticsChartCard = ({ points, year, currentYear, range, onRangeChange, onYearChange }: AnalyticsChartCardProps) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const chartInstanceRef = useRef<Chart | null>(null);
-    const [selectedRange, setSelectedRange] = useState('Año 2026 (Global)');
-
-    const defaultPoints: MonthlyDataPoint[] = [
-        { month: 'Ene', ingresosComisiones: 10000, transacciones: 12000 },
-        { month: 'Feb', ingresosComisiones: 14500, transacciones: 15500 },
-        { month: 'Mar', ingresosComisiones: 18000, transacciones: 19000 },
-        { month: 'Abr', ingresosComisiones: 21500, transacciones: 23000 },
-        { month: 'May', ingresosComisiones: 25000, transacciones: 27500 },
-        { month: 'Jun', ingresosComisiones: 31000, transacciones: 32000 },
-        { month: 'Jul', ingresosComisiones: 35000, transacciones: 36000 },
-        { month: 'Ago', ingresosComisiones: 42000, transacciones: 39500 },
-        { month: 'Sep', ingresosComisiones: 48290.5, transacciones: 42000 },
-    ];
-
-    const data = points.length > 0 ? points : defaultPoints;
+    const data = points;
 
     useEffect(() => {
         if (!canvasRef.current) return;
@@ -52,7 +44,7 @@ export const AnalyticsChartCard = ({ points = [] }: AnalyticsChartCardProps) => 
                 labels: data.map((d) => d.month),
                 datasets: [
                     {
-                        label: 'Ingresos Comisiones ($)',
+                        label: 'Ingresos Comisiones (Bs.) — No disponible',
                         data: data.map((d) => d.ingresosComisiones),
                         borderColor: '#006D36',
                         backgroundColor: gradientIncome,
@@ -104,22 +96,25 @@ export const AnalyticsChartCard = ({ points = [] }: AnalyticsChartCardProps) => 
                         ticks: { color: '#66736B', font: { family: 'Plus Jakarta Sans' } },
                     },
                     y: {
+                        beginAtZero: true,
                         type: 'linear',
-                        display: true,
+                        display: data.some(point => point.ingresosComisiones != null),
                         position: 'left',
                         grid: { color: '#E2E8F0' },
                         ticks: {
                             color: '#006D36',
                             font: { family: 'Plus Jakarta Sans' },
-                            callback: (value) => '$' + Number(value).toLocaleString(),
+                            callback: (value) => 'Bs. ' + Number(value).toLocaleString('es-BO'),
                         },
                     },
                     y1: {
+                        beginAtZero: true,
                         type: 'linear',
                         display: true,
                         position: 'right',
                         grid: { drawOnChartArea: false },
                         ticks: {
+                            precision: 0,
                             color: '#2563EB',
                             font: { family: 'Plus Jakarta Sans' },
                             callback: (value) => Number(value).toLocaleString(),
@@ -143,22 +138,30 @@ export const AnalyticsChartCard = ({ points = [] }: AnalyticsChartCardProps) => 
                 <div>
                     <h3>Ingresos Mensuales vs Transacciones</h3>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Comparativa de ingresos por comisiones e volumen transaccional diario.
+                        Transacciones: reservas registradas por mes, incluidas las canceladas. Los ingresos por comisiones no están disponibles.
                     </p>
                 </div>
+                <div className="admin-report-controls">
+                <select className="form-select" aria-label="Año del gráfico" value={year} onChange={event => onYearChange(Number(event.target.value))}>
+                    {Array.from({ length: currentYear - 2000 + 1 }, (_,index) => currentYear - index).map(value => <option key={value} value={value}>{value}</option>)}
+                </select>
                 <select
+                    aria-label="Período del gráfico"
                     className="form-select"
                     style={{ width: 'auto' }}
-                    value={selectedRange}
-                    onChange={(e) => setSelectedRange(e.target.value)}
+                    value={range}
+                    onChange={(e) => { if(e.target.value === 'year' || e.target.value === 'last6') onRangeChange(e.target.value); }}
                 >
-                    <option value="Año 2026 (Global)">Año 2026 (Global)</option>
-                    <option value="Últimos 6 meses">Últimos 6 meses</option>
+                    <option value="year">Año {year} (Global)</option>
+                    <option value="last6">Últimos 6 meses del año seleccionado</option>
                 </select>
+                </div>
             </div>
             <div className="chart-wrapper">
-                <canvas ref={canvasRef} id="incomeChart"></canvas>
+                <canvas ref={canvasRef} id="incomeChart" role="img" aria-label={`Ingresos Mensuales vs Transacciones de ${year}; comisiones no disponibles`}></canvas>
             </div>
+            <p style={{ fontSize: '.8rem', color: 'var(--text-muted)' }}>Los meses sin reservas muestran 0. No se estiman comisiones a partir de los pagos de los parqueos.</p>
+            <details className="admin-report-chart-data"><summary>Ver datos del gráfico</summary><table aria-label="Datos mensuales del reporte"><thead><tr><th>Mes</th><th>Ingresos Comisiones (Bs.)</th><th>Total Transacciones</th></tr></thead><tbody>{points.map(point => <tr key={point.month}><th scope="row">{point.month}</th><td>{point.ingresosComisiones ?? 'No disponible'}</td><td>{point.transacciones}</td></tr>)}</tbody></table></details>
         </div>
     );
 };

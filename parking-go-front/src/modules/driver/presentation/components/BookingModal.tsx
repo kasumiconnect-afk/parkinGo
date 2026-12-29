@@ -1,9 +1,13 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { showToast } from '../../../../core/utils/toastr';
 // src/modules/driver/presentation/components/BookingModal.tsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import type { DriverParking, DriverParkingSpace } from '../../domain/DriverParking';
 import type { DriverVehicle } from '../../domain/DriverVehicle';
-import type { CreateBookingPayload, CotizacionReservaResult } from '../../domain/DriverBooking';
-import { useCotizarReservaMutation } from '../../application/useDriverMutations';
+import type { CreateBookingPayload } from '../../domain/DriverBooking';
+import { useBookingQuote } from '../../application/useBookingQuote';
+import { reservationRates, type BookingModality } from '../../domain/reservationRates';
+import { authErrorMessage } from '../../../auth/application/authErrorMessage';
 
 interface BookingModalProps {
     isOpen: boolean;
@@ -22,7 +26,12 @@ interface EspacioSeleccionadoState {
     serviciosExtrasIds: string[];
 }
 
-export const BookingModal: React.FC<BookingModalProps> = ({
+export const BookingModal: React.FC<BookingModalProps> = (props) => {
+    if (!props.isOpen || !props.parking) return null;
+    return <BookingModalContent key={props.parking.id + (props.preselectedSpot ?? '')} {...props} parking={props.parking} />;
+};
+
+const BookingModalContent = ({
     isOpen,
     parking,
     vehicles,
@@ -31,8 +40,24 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     isSubmitting,
     preselectedSpot,
     selectedVehiclePlate,
-}) => {
+}: Omit<BookingModalProps, 'parking'> & { parking: DriverParking }) => {
     const [durationHours, setDurationHours] = useState<number>(2);
+    const [days, setDays] = useState(1);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [scheduledStart, setScheduledStart] = useState('');
+    const [now,setNow]=useState(Date.now);
+    useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer);},[]);
+    const startDate = scheduledStart ? new Date(scheduledStart + '-04:00') : null;
+    const validStart = !scheduledStart || Boolean(startDate && Number.isFinite(startDate.getTime()) && startDate.getTime() >= now-60_000);
+    const [requestedModality, setRequestedModality] = useState<BookingModality>('HORA');
+    const rates = reservationRates(parking);
+    const modalidad: BookingModality = rates.some(rate => rate.modalidad === requestedModality) ? requestedModality : rates.some(rate => rate.modalidad === 'DIA') ? 'DIA' : 'HORA';
+    const rate = rates.find(item => item.modalidad === modalidad);
+    const units = modalidad === 'DIA' ? days : durationHours;
+    const hoursToReserve = modalidad === 'DIA' ? days * 24 : durationHours;
+    const validDuration = Number.isSafeInteger(units) && units > 0;
+    const unitLabel = modalidad === 'DIA' ? 'día' : 'hora';
+    const durationLabel = modalidad === 'DIA' ? days + (days === 1 ? ' día' : ' días') : durationHours + (durationHours === 1 ? ' hora' : ' horas');
     const defaultVehiclePlate = useMemo(() => {
         if (selectedVehiclePlate && vehicles.some((v) => v.plate === selectedVehiclePlate)) {
             return selectedVehiclePlate;
@@ -41,115 +66,40 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }, [vehicles, selectedVehiclePlate]);
 
     const [selectedPlate, setSelectedPlate] = useState<string>(defaultVehiclePlate);
-    const effectivePlate = selectedPlate || defaultVehiclePlate || (vehicles.length > 0 ? vehicles[0].plate : '');
+    const effectivePlate = vehicles.some(vehicle => vehicle.plate === selectedPlate) ? selectedPlate : defaultVehiclePlate;
     const [paymentMethod, setPaymentMethod] = useState<'EFECTIVO' | 'QR'>('EFECTIVO');
-
-    // Sincronizar placa automáticamente cuando se abre el modal o cuando cambian los vehículos cargados
-    useEffect(() => {
-        if (!isOpen) return;
-        if (vehicles.length > 0) {
-            if (!selectedPlate || !vehicles.some((v) => v.plate === selectedPlate)) {
-                setSelectedPlate(defaultVehiclePlate || vehicles[0].plate);
-            }
-        }
-    }, [isOpen, vehicles, selectedPlate, defaultVehiclePlate]);
-
-    // Lista de espacios seleccionados con sus decoradores (servicios extras) configurados individualmente
-    const [selectedSpaces, setSelectedSpaces] = useState<EspacioSeleccionadoState[]>([]);
-    const [cotizacionResult, setCotizacionResult] = useState<CotizacionReservaResult | null>(null);
-
-    const cotizarMutation = useCotizarReservaMutation();
 
     // Espacios disponibles del estacionamiento
     const availableSpaces = useMemo(() => {
-        if (!parking?.spaces || parking.spaces.length === 0) return [];
+        if (!parking.spaces || parking.spaces.length === 0) return [];
         return parking.spaces.filter((s) => s.status === 'DISPONIBLE');
-    }, [parking?.spaces]);
+    }, [parking.spaces]);
 
     // Servicios extras disponibles en el catálogo de este estacionamiento
     const availableExtras = useMemo(() => {
-        return parking?.serviciosExtras || [];
-    }, [parking?.serviciosExtras]);
+        return parking.serviciosExtras || [];
+    }, [parking.serviciosExtras]);
 
-    // Inicializar selección de espacio cuando se abre el modal
-    useEffect(() => {
-        if (!isOpen || !parking) {
-            setSelectedSpaces([]);
-            setCotizacionResult(null);
-            return;
-        }
-
-        // Si se preseleccionó un spot específico
-        let initialSpace: DriverParkingSpace | undefined;
-        if (preselectedSpot) {
-            initialSpace = availableSpaces.find((s) => s.code === preselectedSpot);
-        }
-        if (!initialSpace && availableSpaces.length > 0) {
-            initialSpace = availableSpaces[0];
-        }
-
-        if (initialSpace) {
-            setSelectedSpaces([
-                {
-                    espacioId: initialSpace.id,
-                    codigoEspacio: initialSpace.code,
-                    serviciosExtrasIds: [],
-                },
-            ]);
-        } else {
-            // Espacio virtual por defecto si el catálogo no tiene lista de plazas cargadas
-            setSelectedSpaces([
-                {
-                    espacioId: 'auto-asignado',
-                    codigoEspacio: preselectedSpot || 'Plaza Asignada',
-                    serviciosExtrasIds: [],
-                },
-            ]);
-        }
-    }, [isOpen, parking, preselectedSpot, availableSpaces]);
-
-    // Recalcular cotización en tiempo real con el backend mediante el patrón Decorator
-    useEffect(() => {
-        if (!parking || selectedSpaces.length === 0) {
-            setCotizacionResult(null);
-            return;
-        }
-
-        // Filtrar espacios reales con ID válido para la API
-        const espaciosPayload = selectedSpaces
-            .filter((s) => s.espacioId !== 'auto-asignado')
-            .map((s) => ({
-                espacioId: s.espacioId,
-                duracionHoras: durationHours,
-                serviciosExtras: s.serviciosExtrasIds.map((id) => ({
-                    servicioExtraId: id,
-                    cantidad: 1,
-                })),
-            }));
-
-        if (espaciosPayload.length > 0) {
-            cotizarMutation
-                .mutateAsync({
-                    estacionamientoId: parking.id,
-                    espacios: espaciosPayload,
-                })
-                .then((res) => {
-                    setCotizacionResult(res);
-                })
-                .catch((err) => {
-                    console.warn('Error en cotización en vivo con backend:', err);
-                });
-        }
-    }, [parking, selectedSpaces, durationHours]);
-
-    if (!isOpen || !parking) return null;
+    // Cada apertura monta este componente con una selección inicial independiente.
+    const [selectedSpaces, setSelectedSpaces] = useState<EspacioSeleccionadoState[]>(() => {
+        const initial = availableSpaces.find(space => space.code === preselectedSpot) ?? availableSpaces[0];
+        return initial ? [{ espacioId: initial.id, codigoEspacio: initial.code, serviciosExtrasIds: [] }] : [];
+    });
+    const validSpaces = selectedSpaces.length > 0 && selectedSpaces.every(space => availableSpaces.some(available => available.id === space.espacioId));
+    const quote = useBookingQuote({ estacionamientoId: parking.id, modalidad, espacios: selectedSpaces.map(space => ({
+        espacioId: space.espacioId, duracionHoras: hoursToReserve,
+        inicioReserva: validStart && startDate ? startDate.toISOString() : undefined,
+        serviciosExtras: space.serviciosExtrasIds.map(id => ({ servicioExtraId: id, cantidad: 1 })),
+    })) }, isOpen && Boolean(rate) && validDuration && validSpaces && validStart);
+    const cotizacionResult = quote.data;
+    const canSubmit = Boolean(rate) && validDuration && validSpaces && validStart && Boolean(cotizacionResult) && !quote.isFetching && !quote.isError;
 
     // Toggle para agregar/quitar espacio
     const handleToggleSpace = (space: DriverParkingSpace) => {
         const existe = selectedSpaces.some((s) => s.espacioId === space.id);
         if (existe) {
             if (selectedSpaces.length === 1) {
-                alert('Debes mantener al menos un espacio seleccionado para la boleta.');
+                showToast.warning('Debes mantener al menos un espacio seleccionado para la boleta.');
                 return;
             }
             setSelectedSpaces((prev) => prev.filter((s) => s.espacioId !== space.id));
@@ -183,8 +133,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     };
 
     // Cálculo local basado estrictamente en la tarifa del estacionamiento
-    const baseHourPrice = parking.pricePerHour || 0;
-    const subtotalPlazasLocal = selectedSpaces.length * baseHourPrice * durationHours;
+    const baseUnitPrice = rate?.monto ?? 0;
+    const subtotalPlazasLocal = selectedSpaces.length * baseUnitPrice * units;
     const subtotalExtrasLocal = selectedSpaces.reduce((acc, s) => {
         const extrasCost = s.serviciosExtrasIds.reduce((sum, extraId) => {
             const found = availableExtras.find((e) => e.id === extraId);
@@ -195,16 +145,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     const totalLocal = subtotalPlazasLocal + subtotalExtrasLocal;
 
     // Total final (prioriza la respuesta del Assembler Decorator del backend)
-    const displayedTotal = cotizacionResult ? cotizacionResult.totalGeneral : totalLocal;
+    const displayedTotal = cotizacionResult ? cotizacionResult.totalGeneral : Number.isFinite(totalLocal) ? totalLocal : 0;
 
     // Limpieza amigable de la dirección para evitar textos largos desordenados
     const cleanAddress = parking.address.split('(')[0].trim() || parking.address;
 
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const plateToUse = selectedPlate || defaultVehiclePlate || (vehicles.length > 0 ? vehicles[0].plate : '');
+        if (!canSubmit || isSubmitting) return;
+        const plateToUse = effectivePlate;
         if (!plateToUse) {
-            alert('Por favor agrega un vehículo en la sección "Mis Vehículos" antes de reservar.');
+            showToast.warning('Por favor agrega un vehículo en la sección "Mis Vehículos" antes de reservar.');
             return;
         }
 
@@ -212,11 +163,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         const espaciosReales = selectedSpaces.filter((s) => s.espacioId !== 'auto-asignado');
         const primerEspacioReal = espaciosReales[0];
 
-        await onConfirmBooking({
+        setSubmitError(null);
+        try { await onConfirmBooking({
             parkingId: parking.id,
             vehiclePlate: plateToUse,
             vehiculoId: matchingVehicle?.id,
-            durationHours,
+            durationHours: hoursToReserve,
+            inicioReserva: startDate?.toISOString(),
+            modalidad,
             paymentMethod,
             espacioId: primerEspacioReal?.espacioId,
             detallesEspacios:
@@ -227,6 +181,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       }))
                     : undefined,
         });
+        } catch (error: unknown) { setSubmitError(feedbackError(error, 'No se pudo confirmar la reserva.')); }
     };
 
     return (
@@ -430,12 +385,32 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                 Tarifa Base
                             </span>
                             <div style={{ fontWeight: 900, color: '#006D36', fontSize: '1.15rem', lineHeight: 1.1 }}>
-                                Bs {parking.pricePerHour}.00
+                                Bs {baseUnitPrice.toFixed(2)}
                             </div>
-                            <span style={{ fontSize: '0.68rem', color: '#059669', fontWeight: 600 }}>por hora</span>
+                            <span style={{ fontSize: '0.68rem', color: '#059669', fontWeight: 600 }}>por {unitLabel}</span>
                         </div>
                     </div>
 
+                    <fieldset style={{ border: 0, padding: 0, margin: '12px 0' }} disabled={isSubmitting}>
+                        <legend style={{ fontWeight: 700, fontSize: '0.85rem' }}>Modalidad de reserva</legend>
+                        <div style={{ display: 'flex', gap: 12 }}>
+                            {(['HORA', 'DIA'] as const).filter(value => rates.some(item => item.modalidad === value)).map(value => <label key={value} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                <input type="radio" name="modalidad-reserva" value={value} checked={modalidad === value} onChange={() => setRequestedModality(value)} />{value === 'DIA' ? 'Por día' : 'Por hora'}
+                            </label>)}
+                        </div>
+                        {modalidad === 'DIA' && <p style={{ fontSize: '0.8rem', marginTop: 8 }}>Cada día equivale a 24 horas desde el ingreso previsto.</p>}
+                        {!rate && <p role="alert">Este parqueo no tiene una tarifa por hora o día habilitada.</p>}
+                    </fieldset>
+                    <label style={{display:'block',marginBottom:12}}>Ingreso previsto (hora de Bolivia)
+                        <input className="form-control" aria-label="Ingreso previsto" type="datetime-local" value={scheduledStart} onChange={event=>setScheduledStart(event.target.value)} disabled={isSubmitting} />
+                        <small>Déjalo vacío para ingresar ahora. Se valida el horario de ingreso; se permite permanecer durante la noche. El plazo de pago QR comienza al emitir la reserva.</small>
+                    </label>
+                    {submitError && <p style={{color:'#B91C1C'}}>{submitError}</p>}
+                    {!validStart && <p role="alert">Elige una fecha de ingreso vigente.</p>}
+                    {!validDuration && <p role="alert">Selecciona una cantidad entera mayor a cero.</p>}
+                    {!validSpaces && <p role="alert">Selecciona una plaza disponible para continuar.</p>}
+                    {quote.isFetching && <p role="status">Consultando tarifa y total vigentes…</p>}
+                    {quote.isError && <div role="alert"><p>{authErrorMessage(quote.error, 'No se pudo cotizar la reserva. No se ha emitido ninguna boleta.')}</p><button type="button" onClick={() => void quote.refetch()}>Reintentar cotización</button></div>}
                     {/* Fila: Selector de Vehículo y Duración */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.9rem' }}>
                         <div>
@@ -493,14 +468,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                 <i className="fa-solid fa-clock" style={{ marginRight: '5px', color: '#006D36' }}></i>
                                 Duración de reserva:
                             </label>
+                            {modalidad === 'DIA' && <label style={{ display: 'block', marginBottom: 8 }}>Cantidad de días<input type="number" className="form-control" aria-label="Cantidad de días" min={1} step={1} required value={Number.isNaN(days) ? '' : days} onChange={event => setDays(event.target.valueAsNumber)} disabled={isSubmitting} /></label>}
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
                                 {[1, 2, 3, 4].map((hours) => {
-                                    const isSelected = durationHours === hours;
+                                    const isSelected = units === hours;
                                     return (
                                         <button
                                             key={hours}
                                             type="button"
-                                            onClick={() => setDurationHours(hours)}
+                                            onClick={() => modalidad === 'DIA' ? setDays(hours) : setDurationHours(hours)}
                                             style={{
                                                 padding: '0.55rem 0.2rem',
                                                 borderRadius: '8px',
@@ -516,7 +492,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                                 boxShadow: isSelected ? '0 2px 6px rgba(0, 109, 54, 0.15)' : 'none',
                                             }}
                                         >
-                                            {hours}h
+                                            {hours}{modalidad === 'DIA' ? 'd' : 'h'}
                                         </button>
                                     );
                                 })}
@@ -666,7 +642,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                     (d) => d.espacioId === space.espacioId,
                                 );
                                 const subtotalBasePlaza =
-                                    (cotizDetalle?.precioBaseUnitario || baseHourPrice) * durationHours;
+                                    (cotizDetalle?.precioBaseUnitario ?? baseUnitPrice) * units;
 
                                 return (
                                     <div
@@ -706,8 +682,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                                     Plaza #{idx + 1}: {space.codigoEspacio}
                                                 </span>
                                                 <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
-                                                    Base: Bs {baseHourPrice}/h × {durationHours}h ={' '}
-                                                    <strong style={{ color: '#0F172A' }}>Bs {subtotalBasePlaza}.00</strong>
+                                                    Base: Bs {baseUnitPrice}/{unitLabel} × {units} ={' '}
+                                                    <strong style={{ color: '#0F172A' }}>Bs {subtotalBasePlaza.toFixed(2)}</strong>
                                                 </span>
                                             </div>
 
@@ -723,7 +699,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                                 }}
                                             >
                                                 Subtotal Decorado: Bs{' '}
-                                                {cotizDetalle ? cotizDetalle.subtotalTotalEspacio : subtotalBasePlaza}.00
+                                                {(cotizDetalle ? cotizDetalle.subtotalTotalEspacio : subtotalBasePlaza).toFixed(2)}
                                             </span>
                                         </div>
 
@@ -855,7 +831,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                             }}
                         >
                             <span>Subtotal Plazas Base ({selectedSpaces.length}):</span>
-                            <span style={{ fontWeight: 700, color: '#0F172A' }}>Bs {subtotalPlazasLocal}.00</span>
+                            <span style={{ fontWeight: 700, color: '#0F172A' }}>Bs {subtotalPlazasLocal.toFixed(2)}</span>
                         </div>
 
                         <div
@@ -868,7 +844,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                             }}
                         >
                             <span>Servicios Extras Adicionados (Decoradores):</span>
-                            <span style={{ fontWeight: 700, color: '#006D36' }}>+Bs {subtotalExtrasLocal}.00</span>
+                            <span style={{ fontWeight: 700, color: '#006D36' }}>+Bs {subtotalExtrasLocal.toFixed(2)}</span>
                         </div>
 
                         {/* Selector de Método de Pago (Patrón Component Strategy) */}
@@ -914,8 +890,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                 >
                                     <i className="fa-solid fa-qrcode" style={{ color: '#0284C7', fontSize: '1.1rem' }}></i>
                                     <div>
-                                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F172A' }}>Pago QR Simple</div>
-                                        <div style={{ fontSize: '0.68rem', color: '#64748B' }}>Pagas ahora desde tu app</div>
+                                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F172A' }}>QR bancario estático</div>
+                                        <div style={{ fontSize: '0.68rem', color: '#64748B' }}>Transferencia y revisión del operador</div>
                                     </div>
                                 </div>
                             </div>
@@ -936,11 +912,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                                     Total Boleta de Reserva:
                                 </span>
                                 <div style={{ fontSize: '0.7rem', color: '#64748B' }}>
-                                    Incluye {durationHours}h de estadía + {selectedSpaces.length} plaza(s)
+                                    Incluye {durationLabel} de estadía + {selectedSpaces.length} plaza(s)
                                 </div>
                             </div>
                             <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#006D36' }}>
-                                Bs {displayedTotal}.00
+                                Bs {displayedTotal.toFixed(2)}
                             </div>
                         </div>
                     </div>
@@ -976,7 +952,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         </button>
                         <button
                             type="submit"
-                            disabled={isSubmitting || selectedSpaces.length === 0}
+                            disabled={isSubmitting || !canSubmit}
                             style={{
                                 padding: '0.65rem 1.6rem',
                                 borderRadius: '8px',

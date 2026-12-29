@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../core/utils/confirmAction';
 // src/modules/driver/presentation/components/VehiclesManager.tsx
 import React, { useState } from 'react';
 import type { DriverVehicle, CreateVehiclePayload, TipoVehiculo } from '../../domain/DriverVehicle';
@@ -87,7 +88,7 @@ export const VehiclesManager: React.FC<VehiclesManagerProps> = ({
 
     const handleDelete = async (vehicleId: string, plate: string) => {
         if (!onDeleteVehicle) return;
-        const confirm = window.confirm(`¿Seguro que deseas eliminar el vehículo con placa ${plate}?`);
+        const confirm = (await confirmAction(`¿Seguro que deseas eliminar el vehículo con placa ${plate}?`));
         if (!confirm) return;
 
         try {
@@ -221,7 +222,7 @@ export const VehiclesManager: React.FC<VehiclesManagerProps> = ({
                                 No tienes vehículos registrados
                             </h4>
                             <p style={{ margin: '0 auto 1.5rem auto', color: '#64748B', fontSize: '0.85rem', maxWidth: '440px', lineHeight: 1.5 }}>
-                                Registra tu vehículo (placa, modelo, tipo y color) para acceder a los parqueos de manera automática y sin demoras.
+                                Pulsa Registrar vehículo y completa su placa, modelo, tipo y color. Después podrás seleccionarlo al reservar; el personal del parqueo validará tu ingreso.
                             </p>
                             <button
                                 type="button"

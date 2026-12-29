@@ -13,12 +13,13 @@ export function PublicReviewsPanel({ parkingId }: { parkingId: string }) {
   const [rating, setRating] = useState('5');
   const [comment, setComment] = useState('');
   const [message, setMessage] = useState('');
+  const [messageError, setMessageError] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (comment.trim().length < 3 || comment.trim().length > 1000 || create.isPending) return;
-    setMessage('');
+    setMessage(''); setMessageError(false);
     try { await create.mutateAsync({ estacionamientoId: parkingId, puntaje: Number(rating), comentario: comment.trim() }); setComment(''); setMessage('Reseña publicada.'); }
-    catch (error: unknown) { setMessage(isAxiosError<{ message?: string }>(error) ? error.response?.data?.message ?? 'No se pudo publicar la reseña.' : 'No se pudo publicar la reseña.'); }
+    catch (error: unknown) { setMessageError(true); setMessage(isAxiosError<{ message?: string }>(error) ? error.response?.data?.message ?? 'No se pudo publicar la reseña.' : 'No se pudo publicar la reseña.'); }
   }
   return <section className="public-reviews-panel" aria-label="Reseñas del parqueo" style={{ marginTop: 32 }}>
     <h2>Reseñas</h2>
@@ -32,6 +33,6 @@ export function PublicReviewsPanel({ parkingId }: { parkingId: string }) {
       <p>Tu comentario y tu nombre se mostrarán públicamente. Evita incluir datos personales.</p>
       <button className="btn btn-primary" disabled={create.isPending || comment.trim().length < 3}>{create.isPending ? 'Publicando…' : 'Publicar reseña'}</button>
     </form> : <p>{user ? 'Solo las cuentas de conductor pueden publicar reseñas.' : <Link to="/auth?mode=login">Inicia sesión como conductor para publicar una reseña.</Link>}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role={messageError ? 'alert' : 'status'} style={{color:messageError ? '#B91C1C' : '#006D36'}}>{message}</p>}
   </section>;
 }

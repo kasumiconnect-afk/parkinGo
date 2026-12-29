@@ -26,25 +26,24 @@ export const PlansSection = () => {
                         
                         <div className="pricing-card reveal-left delay-1">
                             <div className="plan-tag">RECOMENDADO ANFITRIONES</div>
-                            <h3 className="plan-title">Plan Comisión Sin Cuota Fija</h3>
+                            <h3 className="plan-title">Modalidad para anfitriones</h3>
                             <div className="plan-price">
-                                <span className="price-amount">Bs. 0</span>
+                                <span className="price-amount">Consultar</span>
                                 <span className="price-period">/ mes</span>
                             </div>
                             <p className="plan-desc">Ideal para garajes, patios, terrenos y parqueos pequeños sin inversión
                                 inicial.</p>
 
                             <div className="plan-fee-highlight">
-                                <i className="fa-solid fa-percent"></i> <strong>20% de comisión</strong> únicamente por
-                                reserva concretada.
+                                <i className="fa-solid fa-percent"></i> <strong>Condiciones a consultar</strong> según el acuerdo con el parqueo.
                             </div>
 
                             <ul className="plan-features">
-                                <li><i className="fa-solid fa-check"></i> Registro de hasta 5 espacios</li>
+                                <li><i className="fa-solid fa-check"></i> Disponibilidad y plazas registradas</li>
                                 <li><i className="fa-solid fa-check"></i> Panel de control de disponibilidad</li>
-                                <li><i className="fa-solid fa-check"></i> Tarifas ajustables por evento</li>
+                                <li><i className="fa-solid fa-check"></i> Tarifas por hora y día</li>
                                 <li><i className="fa-solid fa-check"></i> Verificación de placas</li>
-                                <li><i className="fa-solid fa-check"></i> Cobro automático</li>
+                                <li><i className="fa-solid fa-check"></i> Cobro en efectivo o QR con revisión manual</li>
                             </ul>
 
                             <Link className="btn btn-secondary btn-block" to="/auth?mode=register&role=anfitrion">Registrar espacio particular</Link>
@@ -54,23 +53,23 @@ export const PlansSection = () => {
                             <div className="popular-badge"><i className="fa-solid fa-star"></i> MÁS POPULAR B2B</div>
                             <h3 className="plan-title">Parqueo Comercial Pro</h3>
                             <div className="plan-price">
-                                <span className="price-amount">Bs. 350</span>
+                                <span className="price-amount">Consultar</span>
                                 <span className="price-period">/ mes</span>
                             </div>
                             <p className="plan-desc">Para empresas y parqueos comerciales que buscan máxima visibilidad y
                                 herramientas completas.</p>
 
                             <div className="plan-fee-highlight">
-                                <i className="fa-solid fa-gem"></i> <strong>Comisión reducida o fija</strong> +
-                                Posicionamiento VIP en mapa.
+                                <i className="fa-solid fa-gem"></i> <strong>Condiciones comerciales a acordar</strong> +
+                                Publicación en el catálogo.
                             </div>
 
                             <ul className="plan-features">
-                                <li><i className="fa-solid fa-check"></i> Espacios e ingresos ilimitados</li>
-                                <li><i className="fa-solid fa-check"></i> Multi-operador con roles y turnos</li>
-                                <li><i className="fa-solid fa-check"></i> Posicionamiento destacado en búsquedas</li>
-                                <li><i className="fa-solid fa-check"></i> Módulo de clientes frecuentes</li>
-                                <li><i className="fa-solid fa-check"></i> Reportes avanzados en Excel/PDF</li>
+                                <li><i className="fa-solid fa-check"></i> Gestión de plazas y reservas</li>
+                                <li><i className="fa-solid fa-check"></i> Operadores con acceso según su rol</li>
+                                <li><i className="fa-solid fa-check"></i> Ubicación y tarifas en el catálogo</li>
+                                <li><i className="fa-solid fa-check"></i> Consulta de reservas del parqueo</li>
+                                <li><i className="fa-solid fa-check"></i> Consulta de reportes; exportación general CSV</li>
                             </ul>
 
                             <Link className="btn btn-accent btn-block" to="/auth?mode=register&role=admin">Registrar parqueo comercial</Link>
@@ -80,22 +79,20 @@ export const PlansSection = () => {
                             <div className="plan-tag">PARA CONDUCTORES</div>
                             <h3 className="plan-title">Tarifa por Reserva Conductor</h3>
                             <div className="plan-price">
-                                <span className="price-amount">Bs. 1 - 5</span>
+                                <span className="price-amount">Según parqueo</span>
                                 <span className="price-period">/ reserva</span>
                             </div>
-                            <p className="plan-desc">Aplicada al cliente por el uso de mapas, reserva garantizada y rutas
-                                directas.</p>
+                            <p className="plan-desc">La boleta muestra la tarifa del parqueo y los extras elegidos. No se añade un cargo de plataforma no registrado.</p>
 
                             <div className="plan-fee-highlight">
-                                <i className="fa-solid fa-car"></i> <strong>Ahorro garantizado</strong> en tiempo y consumo
-                                de combustible.
+                                <i className="fa-solid fa-car"></i> <strong>Información para planificar</strong> tu llegada.
                             </div>
 
                             <ul className="plan-features">
                                 <li><i className="fa-solid fa-check"></i> Reserva inmediata o anticipada</li>
                                 <li><i className="fa-solid fa-check"></i> Visualización de mapa en tiempo real</li>
-                                <li><i className="fa-solid fa-check"></i> Alertas y recordatorios de vencimiento</li>
-                                <li><i className="fa-solid fa-check"></i> Rutas directas por GPS</li>
+                                <li><i className="fa-solid fa-check"></i> Avisos en el panel de reservas</li>
+                                <li><i className="fa-solid fa-check"></i> Ubicación en mapa; tiempos estimados</li>
                                 <li><i className="fa-solid fa-check"></i> Historial y comprobante digital</li>
                             </ul>
 

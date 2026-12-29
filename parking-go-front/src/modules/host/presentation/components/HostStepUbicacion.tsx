@@ -62,7 +62,7 @@ export const HostStepUbicacion: React.FC<HostStepUbicacionProps> = ({
             disabled={disabled}
           />
           <div className="host-wizard-help">
-            Un nombre amigable y descriptivo que verán los conductores al buscar estacionamiento.
+            Elige un nombre que distinga tu parqueo. Al guardar se comprueban nombres equivalentes, ignorando mayúsculas, acentos y espacios sobrantes.
           </div>
         </div>
 

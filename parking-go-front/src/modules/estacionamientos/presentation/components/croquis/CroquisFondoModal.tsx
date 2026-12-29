@@ -1,3 +1,4 @@
+import { imageUploadError } from '../../../domain/imageUploadValidation';
 import React, { useState, useRef } from 'react';
 import type { TipoFondoCroquis } from '../../../domain/Croquis';
 import { croquisRepositoryInstance } from '../../../infrastructure/HttpCroquisRepository';
@@ -81,18 +82,8 @@ export const CroquisFondoModal: React.FC<CroquisFondoModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validación de tipo en frontend
-    const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
-    if (!validTypes.includes(file.type)) {
-      setUploadError('Formato no válido. Debe ser PNG, JPG, WEBP o SVG.');
-      return;
-    }
-
-    // Validación de tamaño (15MB máx)
-    if (file.size > 15 * 1024 * 1024) {
-      setUploadError('El archivo excede el tamaño máximo permitido (15 MB).');
-      return;
-    }
+    const error = imageUploadError([file], 'background');
+    if (error) { setUploadError(error); e.target.value = ''; return; }
 
     try {
       setIsUploading(true);
@@ -447,7 +438,7 @@ export const CroquisFondoModal: React.FC<CroquisFondoModalProps> = ({
                   ) : (
                     <>
                       <i className="fa-solid fa-cloud-arrow-up" style={{ color: '#006D36', fontSize: '1rem' }}></i>
-                      <span>Haz clic para subir un plano o imagen (PNG, JPG, SVG - Máx 15MB)</span>
+                      <span>Haz clic para subir un plano o imagen (PNG, JPG, WebP - Máx 15MB)</span>
                     </>
                   )}
                 </button>
@@ -457,7 +448,7 @@ export const CroquisFondoModal: React.FC<CroquisFondoModalProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              accept="image/png,image/jpeg,image/webp"
               onChange={handleFileChange}
               style={{ display: 'none' }}
             />

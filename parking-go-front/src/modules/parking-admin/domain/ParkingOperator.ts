@@ -24,8 +24,8 @@ export interface ParkingOperator {
     shift?: OperatorShift;
     status: OperatorStatus;
     avatarInitials: string;
-    operationsCountToday: number;
-    totalCollectedToday: number;
+    operationsCountToday: number | null;
+    totalCollectedToday: number | null;
     lastLoginAt?: string;
     joinedAt: string;
 }
@@ -63,7 +63,7 @@ export interface OperatorPerformanceReport {
     branchName: string;
     totalTickets: number;
     totalRevenue: number;
-    averageHandlingSeconds: number;
-    shiftHoursCompleted: number;
-    incidentsReported: number;
+    averageHandlingSeconds: number | null;
+    shiftHoursCompleted: number | null;
+    incidentsReported: number | null;
 }

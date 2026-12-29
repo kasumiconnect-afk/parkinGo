@@ -21,6 +21,7 @@ interface BackendUser {
     createdById?: string | null;
     createdAt: string;
     updatedAt: string;
+    role?: { name: string };
 }
 
 let cachedOperatorRoleId: string | null = null;
@@ -70,13 +71,13 @@ function mapBackendUserToParkingOperator(user: BackendUser): ParkingOperator {
         ci: user.ci,
         phone: user.phone || 'Sin registrar',
         email: user.email,
-        garita: 'Caseta Principal Norte',
-        shift: 'Turno Mañana (07:00 - 15:00)',
+        garita: undefined,
+        shift: undefined,
         status,
         avatarInitials: initials,
-        operationsCountToday: user.status === 'ACTIVE' ? 12 : 0,
-        totalCollectedToday: user.status === 'ACTIVE' ? 420 : 0,
-        lastLoginAt: user.status === 'ACTIVE' ? 'Hoy, 07:15 AM' : 'Inactivo',
+        operationsCountToday: null,
+        totalCollectedToday: null,
+        lastLoginAt: undefined,
         joinedAt,
     };
 }
@@ -85,7 +86,11 @@ export class HttpParkingAdminRepository implements ParkingAdminRepository {
     async getOperators(): Promise<ParkingOperator[]> {
         const response = await parkingoApi.get<{ data: { users: BackendUser[] } }>('/usuarios');
         const users = response.data.data.users || [];
-        return users.map(mapBackendUserToParkingOperator);
+        const metrics=await parkingoApi.get<Array<OperatorPerformanceReport & {operationsCount:number}>>('/reports/operators');
+        return users.filter(user=>user.role?.name==='PARKING_OPERATOR').map(user=>{
+            const report=metrics.data.find(row=>row.operatorId===user.id);
+            return {...mapBackendUserToParkingOperator(user),operationsCountToday:report?.operationsCount??null,totalCollectedToday:report?.totalRevenue??null};
+        });
     }
 
     async createOperator(payload: CreateOperatorPayload): Promise<ParkingOperator> {
@@ -101,9 +106,10 @@ export class HttpParkingAdminRepository implements ParkingAdminRepository {
             lastName = parts.slice(1).join(' ') || 'Parqueo';
         }
 
+        if (!payload.temporaryPassword || payload.temporaryPassword.length < 6) throw new Error('La contraseña inicial del operador es obligatoria.');
         const body = {
             email: payload.email.trim().toLowerCase(),
-            password: payload.temporaryPassword || 'Temporal123*',
+            password: payload.temporaryPassword,
             firstName,
             lastName,
             ci: payload.ci.trim(),
@@ -162,22 +168,9 @@ export class HttpParkingAdminRepository implements ParkingAdminRepository {
         period: 'today' | 'week' | 'month',
         branchId?: string
     ): Promise<OperatorPerformanceReport> {
-        // Obtener datos reales del operador; métricas operativas quedan en 0 hasta conectar endpoint de telemetría
-        const userRes = await parkingoApi.get<{ data: { user: BackendUser } }>(`/usuarios/${operatorId}`);
-        const user = userRes.data.data.user;
-        const opName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Operador de Garita';
-
-        return {
-            operatorId,
-            operatorName: opName,
-            period,
-            branchName: branchId?.trim() || 'Sin sucursal registrada',
-            totalTickets: 0,
-            totalRevenue: 0,
-            averageHandlingSeconds: 0,
-            shiftHoursCompleted: 0,
-            incidentsReported: 0,
-        };
+        void branchId;
+        const response=await parkingoApi.get<OperatorPerformanceReport>('/reports/operators/'+operatorId,{params:{period}});
+        return response.data;
     }
 }
 

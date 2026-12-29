@@ -50,11 +50,11 @@ export const AdminLayout = () => {
                 >
                     <div>
                         <i className="fa-solid fa-shield-halved" style={{ marginRight: '0.4rem' }}></i>{' '}
-                        <strong>SISTEMA OPERATIVO:</strong> Producción v2.4 • SLA Garantizado 99.9%
+                        <strong>SISTEMA OPERATIVO:</strong> ParkinGo • Versión y SLA: No disponible
                     </div>
                     <div>
                         <span>
-                            Entorno: <strong>Santa Cruz, Bolivia (Bs.)</strong> | Sincronización en tiempo real{' '}
+                            Entorno: <strong>Bolivia (Bs.)</strong> | Datos consultados desde el sistema{' '}
                             <i className="fa-solid fa-rotate" style={{ marginLeft: '0.25rem' }}></i>
                         </span>
                     </div>

@@ -30,8 +30,8 @@ export function Calculator() {
         <section className="section calculator-section" id="calculadora">
             <div className="container">
                 <div className="section-header text-center reveal-up reveal-visible">
-                    <span className="section-subtitle">ESTIMADOR DE INGRESOS</span>
-                    <h2 className="section-title">Calcula cuánto puedes ganar alquilando tu espacio</h2>
+                    <span className="section-subtitle">SIMULADOR ORIENTATIVO</span>
+                    <h2 className="section-title">Explora una proyección orientativa de ingresos</h2>
                     <p className="section-description">
                         Ajusta la cantidad de espacios, las horas diarias de ocupación y tu tarifa por hora para conocer
                         tus proyecciones de ganancias en Bolivia.
@@ -116,7 +116,7 @@ export function Calculator() {
                             <span className="currency">Bs.</span>
                             <span>{formatNumber(netMonthly)}</span>
                         </div>
-                        <p className="calc-sub-note">Neto para ti después de la comisión del 20% de ParkinGo</p>
+                        <p className="calc-sub-note">Simulación con comisión hipotética del 20%, 30 días por mes y bono de evento del 30%. No representa cobros vigentes.</p>
 
                         <div className="calc-breakdown">
                             <div className="breakdown-item">
@@ -124,7 +124,7 @@ export function Calculator() {
                                 <strong>Bs. {formatNumber(monthlyGross)}</strong>
                             </div>
                             <div className="breakdown-item">
-                                <span>Comisión ParkinGo (20%):</span>
+                                <span>Comisión hipotética (20%):</span>
                                 <strong>Bs. {formatNumber(commission)}</strong>
                             </div>
                             <div className="breakdown-item highlight">

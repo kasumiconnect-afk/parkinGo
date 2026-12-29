@@ -2,7 +2,8 @@
 
 export interface KpiItem {
     title: string;
-    value: string | number;
+    value: string | number | null;
+    availability: 'available' | 'unavailable';
     sublabel: string;
     icon: string;
     change?: string;
@@ -11,11 +12,13 @@ export interface KpiItem {
 
 export interface MonthlyDataPoint {
     month: string;
-    ingresosComisiones: number;
+    ingresosComisiones: number | null;
     transacciones: number;
 }
 
 export interface AdminAnalytics {
+    generatedAt: string;
+    timeZone: 'America/La_Paz';
     kpis: {
         totalUsuarios: KpiItem;
         adminsParqueo: KpiItem;
@@ -32,8 +35,12 @@ export interface AdminAnalytics {
     };
     networkInfo: {
         networkName: string;
-        ocupacionGlobal: number;
-        sla: string;
-        sistemaOperativoVersion: string;
+        ocupacionGlobal: number | null;
+        sla: string | null;
+        sistemaOperativoVersion: string | null;
     };
+}
+
+export interface AnalyticsRepository {
+    getGeneralAnalytics(year?: number): Promise<AdminAnalytics>;
 }

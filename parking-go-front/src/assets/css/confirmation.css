@@ -1,0 +1,7 @@
+.parkingo-confirmation { position: fixed; inset: 0; margin: auto; height: fit-content; border: 1px solid var(--border-subtle, #D8E2DA); border-radius: 12px; padding: 24px; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; background: var(--bg-card, #FFFFFF); color: var(--text-main, #17211B); box-shadow: 0 20px 60px #0004; font-family: inherit; }
+.parkingo-confirmation::backdrop { background: #001b1299; backdrop-filter: blur(3px); }
+.parkingo-confirmation h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.parkingo-confirmation p { margin: 0 0 24px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.parkingo-confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+.parkingo-confirmation .parkingo-confirm-danger { background: #B91C1C; color: #FFFFFF; border: 1px solid #B91C1C; }
+.parkingo-confirmation button:focus-visible { outline: 3px solid #22C55E; outline-offset: 3px; }

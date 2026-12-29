@@ -69,7 +69,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                         lineHeight: 1.5,
                     }}
                 >
-                    Explora los parqueos disponibles en el mapa interactivo, selecciona tus plazas y servicios extras y emite tu boleta digital al instante.
+                    Busca un parqueo y registra una reserva. Si ya tuviste una, revisa Mis Reservas para consultar su estado. El ingreso y la salida se registran con el personal del parqueo.
                 </p>
                 <button
                     type="button"
@@ -97,6 +97,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
     }
 
     const boleta = booking.boletaOriginal;
+    const isDaily = boleta?.modalidad === 'DIA';
     const isPendientePago = boleta?.estado === 'PENDIENTE_PAGO';
     const isCancelada = boleta?.estado === 'CANCELADA';
     const metodoPago = boleta?.metodoPago || booking.paymentMethod || 'EFECTIVO';
@@ -110,16 +111,16 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
     const isCompletada = boleta?.estado === 'COMPLETADA' || Boolean(horaSalidaReal);
 
     const handleConfirmCancel = async () => {
-        setConfirmCancelOpen(false);
-        await onFinishBooking(booking.id);
+        try { await onFinishBooking(booking.id); setConfirmCancelOpen(false); } catch { /* El aviso de error se muestra en el caso de uso; conservar confirmación para reintentar. */ }
     };
 
-    const handleCopyToken = () => {
+    const handleCopyToken = async () => {
         if (qrTokenValue) {
-            navigator.clipboard.writeText(qrTokenValue);
+            try { await navigator.clipboard.writeText(qrTokenValue);
             setCopiedToken(true);
             setTimeout(() => setCopiedToken(false), 2000);
-            showToast.success('Token de seguridad copiado al portapapeles', 'Token Copiado');
+            showToast.success('Token de seguridad copiado al portapapeles', 'Portapapeles');
+            } catch { showToast.error('No se pudo copiar el código. Selecciónalo y cópialo manualmente.', 'Portapapeles'); }
         }
     };
 
@@ -249,7 +250,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                       : isEnCurso
                                         ? 'VEHÍCULO EN PARQUEO (EN CURSO)'
                                         : isPendientePago
-                                          ? 'PENDIENTE DE PAGO (EN GARITA)'
+                                          ? (isQrMethod ? 'PENDIENTE DE VERIFICACIÓN QR' : 'PENDIENTE DE PAGO (EN GARITA)')
                                           : 'RESERVA ACTIVA & CONFIRMADA'}
                             </span>
 
@@ -478,7 +479,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                         : isCashMethod
                                         ? 'Pagarás en efectivo al llegar a la garita. Muestra este código QR para ingresar.'
                                         : isPendientePago
-                                        ? 'Presiona "Pagar con QR Ahora" para acreditar tu pago y habilitar el pase.'
+                                        ? 'Abre el QR bancario y realiza la transferencia. El operador debe comprobar el abono antes de habilitar el pase.'
                                         : 'Pago acreditado. Código QR autenticado y listo para lectura en garita.'}
                                 </span>
                             </div>
@@ -683,7 +684,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                         Duración
                                     </span>
                                     <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0F172A', marginTop: '0.2rem' }}>
-                                        {booking.durationHours} Horas
+                                        {isDaily ? `${booking.durationHours / 24} ${booking.durationHours === 24 ? 'Día' : 'Días'} (24 h por día)` : `${booking.durationHours} Horas`}
                                     </div>
                                 </div>
                             </div>
@@ -850,7 +851,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                     }}
                                 >
                                     {isPendientePago
-                                        ? 'Plazas bloqueadas en el sistema para tu vehículo. Puedes pagar al llegar a garita o liquidar antes con QR.'
+                                        ? 'Plazas bloqueadas en el sistema para tu vehículo. Puedes pagar al llegar a garita o transferir con el QR bancario y esperar la confirmación del operador.'
                                         : 'Estadía activa: Plaza asignada y placa vehicular autorizada en sistema de garita.'}
                                 </span>
                             </div>
@@ -944,7 +945,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                                 </span>
                                             </div>
                                             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0F172A' }}>
-                                                Base: Bs. {d.precioUnitarioAplicado}.00 / h
+                                                Base: Bs. {d.precioUnitarioAplicado.toFixed(2)} / {isDaily ? 'día' : 'h'}
                                             </span>
                                         </div>
 
@@ -1147,7 +1148,7 @@ export const ActiveTicketCard: React.FC<ActiveTicketCardProps> = ({
                                             onMouseLeave={(e) => (e.currentTarget.style.background = '#006D36')}
                                         >
                                             <i className="fa-solid fa-qrcode"></i>
-                                            <span>Pagar con QR Ahora</span>
+                                            <span>Ver QR bancario</span>
                                         </button>
                                     )}
 

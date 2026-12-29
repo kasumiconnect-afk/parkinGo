@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
 import React, { useState, useMemo } from 'react';
 import axios from 'axios';
 import { useAuthStore } from '../../../../store/useAuthStore';
@@ -78,7 +80,7 @@ export const TenantEspaciosPanel: React.FC<TenantEspaciosPanelProps> = ({
 
   const openCreateModal = () => {
     if (hasReachedHostSpaceLimit) {
-      showToast.warning('El rol Anfitrión solo tiene permitido registrar 1 espacio o plaza de parqueo.', 'Límite C2C');
+      showToast.warning('El rol Anfitrión solo tiene permitido registrar 1 espacio o plaza de parqueo.', 'Plazas');
       return;
     }
     setEditingEspacio(null);
@@ -142,7 +144,7 @@ export const TenantEspaciosPanel: React.FC<TenantEspaciosPanelProps> = ({
             estado: formState.estado,
           },
         });
-        showToast.success('Espacio actualizado con éxito.', 'Espacios');
+        showToast.success('Espacio actualizado con éxito.', 'Plazas');
       } else {
         await crearMutation.mutateAsync({
           codigoEspacio: codigoTrim,
@@ -151,7 +153,7 @@ export const TenantEspaciosPanel: React.FC<TenantEspaciosPanelProps> = ({
           modalidad: formState.modalidad,
           estado: formState.estado,
         });
-        showToast.success('Espacio registrado con éxito.', 'Espacios');
+        showToast.success('Espacio registrado con éxito.', 'Plazas');
       }
       closeModal();
     } catch (err: unknown) {
@@ -167,22 +169,20 @@ export const TenantEspaciosPanel: React.FC<TenantEspaciosPanelProps> = ({
   };
 
   const handleDelete = async (espacio: EspacioModel) => {
-    const confirmed = window.confirm(
-      `¿Deseas eliminar permanentemente el espacio "${espacio.codigoEspacio}"?`,
-    );
+    const confirmed = (await confirmAction(`¿Deseas eliminar permanentemente el espacio "${espacio.codigoEspacio}"?`));
     if (!confirmed) return;
 
     setDeletingId(espacio.id);
     try {
       await eliminarMutation.mutateAsync(espacio.id);
-      showToast.success(`Espacio "${espacio.codigoEspacio}" eliminado.`, 'Espacios');
+      showToast.success(`Espacio "${espacio.codigoEspacio}" eliminado.`, 'Plazas');
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         const msg =
           err.response?.data?.message || 'Error al eliminar el espacio.';
-        showToast.error(Array.isArray(msg) ? msg.join(', ') : msg, 'Error');
+        showToast.error(feedbackError(err, msg), 'Plazas');
       } else {
-        showToast.error('Error inesperado al eliminar el espacio.', 'Error');
+        showToast.error(feedbackError(err, 'Error inesperado al eliminar el espacio.'), 'Plazas');
       }
     } finally {
       setDeletingId(null);
@@ -200,9 +200,9 @@ export const TenantEspaciosPanel: React.FC<TenantEspaciosPanelProps> = ({
         id: espacio.id,
         payload: { estado: nuevoEstado },
       });
-      showToast.info(`Estado de ${espacio.codigoEspacio} cambiado a ${nuevoEstado}.`, 'Espacios');
+      showToast.info(`Estado de ${espacio.codigoEspacio} cambiado a ${nuevoEstado}.`, 'Plazas');
     } catch {
-      showToast.error('No se pudo actualizar el estado rápido.', 'Error');
+      showToast.error('No se pudo actualizar el estado rápido.', 'Plazas');
     } finally {
       setQuickUpdatingId(null);
     }

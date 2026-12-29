@@ -89,7 +89,7 @@ test('parqueo lleno no permite continuar desde detalle ni desde URL directa', as
   await page.goto(`/parqueos/${id}`);
   await expect(page.getByText(/No es posible iniciar una reserva/)).toBeVisible();
   await page.goto(`/dashboard?reservar=${id}`);
-  await expect(page.getByText('El parqueo no tiene plazas disponibles o una tarifa por hora habilitada.')).toBeVisible();
+  await expect(page.getByText('El parqueo no tiene plazas disponibles o una tarifa por hora o día habilitada.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -156,7 +156,7 @@ test('rechazo del servidor no muestra exito ni pierde la seleccion', async ({ pa
   const dialog = page.getByRole('dialog', { name: 'Reservar parqueo' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: /Emitir Boleta y Reservar/ }).click();
-  await expect(page.getByText('No se pudo procesar la reserva', { exact: true })).toBeVisible();
+  await expect(page.locator('#toast-container .toast-error').getByText('Espacio no disponible', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(`/dashboard?reservar=${id}`);
   await expect(dialog).toBeVisible();
 });
@@ -170,6 +170,6 @@ test('si la plaza se ocupa despues de abrir el formulario no envia una reserva',
   await expect(dialog).toBeVisible();
   await page.route('http://localhost:3001/api/estacionamientos/catalogo', route => route.fulfill({ json: [{ ...privateParking, espaciosDisponibles: 0, espacios: [{ ...privateParking.espacios[0], estado: 'OCUPADO' }] }] }));
   await dialog.getByRole('button', { name: /Emitir Boleta y Reservar/ }).click();
-  await expect(page.getByText('El parqueo no tiene plazas disponibles o una tarifa por hora habilitada.')).toBeVisible();
+  await expect(page.getByText('El parqueo no tiene plazas disponibles o una tarifa por hora o día habilitada.')).toBeVisible();
   expect(submitted).toBe(false);
 });

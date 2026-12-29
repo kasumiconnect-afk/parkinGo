@@ -150,11 +150,12 @@ export const TermsModal = ({ isOpen, onClose, onAccept }: TermsModalProps) => {
 
                     {isError && (
                         <div style={{ padding: '0.75rem', borderRadius: '8px', background: '#FEE2E2', color: '#B91C1C', fontSize: '0.8rem' }}>
-                            No se pudieron sincronizar los términos en tiempo real, mostrando versión de contingencia.
+                            No se pudieron consultar los términos publicados. Intenta nuevamente antes de aceptarlos.
                         </div>
                     )}
 
-                    {!isLoading && terms.map((item) => (
+                    {!isLoading && !isError && !terms.length && <p>No hay términos publicados disponibles. Cierra esta ventana e intenta nuevamente más tarde; si el problema continúa, contacta con soporte.</p>}
+                    {!isLoading && !isError && terms.map((item) => (
                         <div
                             key={item.id}
                             style={{
@@ -221,6 +222,7 @@ export const TermsModal = ({ isOpen, onClose, onAccept }: TermsModalProps) => {
                         type="button"
                         className="btn btn-primary"
                         onClick={onAccept}
+                        disabled={isLoading || isError || !terms.length}
                         style={{
                             padding: '0.45rem 1.15rem',
                             borderRadius: '6px',

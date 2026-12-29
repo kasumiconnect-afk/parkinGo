@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useMiEstacionamientoQuery } from '../../application/useEstacionamientosQuery';
@@ -34,7 +35,7 @@ export const TenantEstacionamientoPage: React.FC = () => {
   const handleRegisterSubmit = async (payload: RegistrarEstacionamientoPayload) => {
     try {
       await registrarMutation.mutateAsync(payload);
-      showToast.success('¡Solicitud registrada exitosamente! Tu parqueo está en estado PENDIENTE.', 'Estacionamiento');
+      showToast.success('¡Solicitud registrada exitosamente! Tu parqueo está en estado PENDIENTE.', 'Parqueo');
       setMainTab('list');
     } catch (err: unknown) {
       const msg =
@@ -43,7 +44,7 @@ export const TenantEstacionamientoPage: React.FC = () => {
             ? err.response.data.message.join(', ')
             : err.response.data.message
           : 'Error al registrar el estacionamiento.';
-      showToast.error(msg, 'Error al Registrar');
+      showToast.error(feedbackError(err, msg), 'Parqueo');
       console.error('Error al registrar estacionamiento:', err);
     }
   };
@@ -56,7 +57,7 @@ export const TenantEstacionamientoPage: React.FC = () => {
       setMainTab('list');
       showToast.success(
         'Solicitud rechazada eliminada. Ahora puedes registrar una nueva solicitud.',
-        'Parqueo Eliminado',
+        'Parqueo',
       );
     } catch (err: unknown) {
       const msg =
@@ -65,7 +66,7 @@ export const TenantEstacionamientoPage: React.FC = () => {
             ? err.response.data.message.join(', ')
             : err.response.data.message
           : 'No se pudo eliminar el estacionamiento rechazado.';
-      showToast.error(msg, 'Error al Eliminar');
+      showToast.error(feedbackError(err, msg), 'Parqueo');
       console.error('Error al eliminar estacionamiento rechazado:', err);
     }
   };

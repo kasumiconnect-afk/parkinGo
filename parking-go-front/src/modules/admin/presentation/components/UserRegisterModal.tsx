@@ -32,13 +32,14 @@ export const UserRegisterModal = ({ isOpen, onClose, roles, onSubmit }: UserRegi
             return;
         }
 
+        if (!password || password.length < 6) { setError('La contraseña inicial es obligatoria y debe tener al menos 6 caracteres.'); return; }
         try {
             setLoading(true);
             await onSubmit({
                 firstName,
                 lastName,
                 email,
-                password: password || 'Password123!',
+                password,
                 ci,
                 phone: phone.trim() || undefined,
                 birthDate: birthDate || undefined,
@@ -202,7 +203,7 @@ export const UserRegisterModal = ({ isOpen, onClose, roles, onSubmit }: UserRegi
                                 type="password"
                                 value={password}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-                                placeholder="Por defecto: Password123!"
+                                placeholder="Contraseña inicial obligatoria"
                                 style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none' }}
                             />
                         </div>

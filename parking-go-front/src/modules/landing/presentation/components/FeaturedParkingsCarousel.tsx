@@ -167,7 +167,7 @@ export function FeaturedParkingsCarousel({ catalog }: { catalog: ParkingCatalogS
                     <ParkingFiltersPanel catalog={catalog} context="lista" />
                     {loading && <div className="public-catalog-message" role="status"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Cargando parqueos…</div>}
                     {!loading && error && <div className="public-catalog-message" role="alert"><p>No pudimos cargar los parqueos. Inténtalo de nuevo.</p><button className="btn btn-primary btn-xs" onClick={() => { void refetch(); }}>Reintentar</button></div>}
-                    {!loading && !error && filteredSpots.length === 0 && <div className="public-catalog-message" role="status">{catalog.totalCount === 0 ? 'Aún no hay parqueos aprobados para mostrar.' : 'No hay parqueos que coincidan con los filtros.'}</div>}
+                    {!loading && !error && filteredSpots.length === 0 && <div className="public-catalog-message" role="status">{catalog.totalCount === 0 ? 'Aún no hay parqueos aprobados para mostrar. Vuelve a consultar más tarde.' : 'No hay parqueos que coincidan con los filtros. Cambia la búsqueda o limpia los filtros.'}</div>}
                     <div className="listing-carousel-wrapper">
                         <div 
                             className={`listing-cards-carousel ${isDragging ? 'dragging' : ''}`} 

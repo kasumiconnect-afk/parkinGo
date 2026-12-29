@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 // src/modules/driver/presentation/components/ServiceReviewPanel.tsx
 import React, { useState, useEffect } from 'react';
 import type { DriverParking } from '../../domain/DriverParking';
@@ -16,6 +17,7 @@ export const ServiceReviewPanel: React.FC<ServiceReviewPanelProps> = ({
   onSubmitReview,
   isSubmitting = false,
 }) => {
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [rating, setRating] = useState<number>(5);
   const [selectedParkingId, setSelectedParkingId] = useState<string>(
     parkings[0]?.id || '',
@@ -30,7 +32,9 @@ export const ServiceReviewPanel: React.FC<ServiceReviewPanelProps> = ({
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comment.trim() || !selectedParkingId) return;
+    if (isSubmitting || !comment.trim() || !selectedParkingId) return;
+    setSubmitError(null);
+    try {
 
     await onSubmitReview({
       estacionamientoId: selectedParkingId,
@@ -39,6 +43,7 @@ export const ServiceReviewPanel: React.FC<ServiceReviewPanelProps> = ({
     });
     setComment('');
     setRating(5);
+    } catch (error: unknown) { setSubmitError(feedbackError(error, 'No se pudo publicar la reseña.')); }
   };
 
   return (
@@ -68,6 +73,7 @@ export const ServiceReviewPanel: React.FC<ServiceReviewPanelProps> = ({
         </div>
 
         <form onSubmit={handleFormSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {submitError && <p style={{color:'#B91C1C'}}>{submitError}</p>}
           <div>
             <label
               style={{
@@ -214,7 +220,7 @@ export const ServiceReviewPanel: React.FC<ServiceReviewPanelProps> = ({
               Aún no has calificado ningún parqueo
             </h4>
             <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748B' }}>
-              Utiliza el formulario de la izquierda para valorar los estacionamientos donde hayas aparcado.
+              Utiliza el formulario para valorar un parqueo donde hayas utilizado el servicio. Si no aparece una opción disponible, revisa tus reservas y vuelve a intentarlo después de la estadía.
             </p>
           </div>
         ) : (

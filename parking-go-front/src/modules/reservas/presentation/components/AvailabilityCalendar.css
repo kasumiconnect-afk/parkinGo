@@ -1,0 +1,363 @@
+.availability-calendar {
+  margin: 1.25rem 0 1.75rem;
+  padding: 1.15rem;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-subtle, #dce5df);
+  border-radius: 12px;
+  min-width: 0;
+  color: var(--text-main, #183528);
+}
+.availability-calendar__header,
+.availability-calendar__detail > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.availability-calendar h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+  color: var(--text-main, #063d25);
+}
+.availability-calendar__header p {
+  margin: 0.3rem 0;
+  color: var(--text-muted, #66736b);
+  font-size: 0.83rem;
+}
+.availability-calendar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 18px 0;
+}
+.availability-calendar__filters > div {
+  min-width: 140px;
+}
+.availability-calendar__filters label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+.availability-calendar__filters input[type="date"],
+.availability-calendar__filters select {
+  background: var(--bg-card, #fff);
+  color: inherit;
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 5px 8px;
+  max-width: 100%;
+}
+.availability-calendar__date {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.availability-calendar__date button {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: var(--bg-card, #f7f8f4);
+  color: inherit;
+  min-width: 32px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.availability-calendar__filters .availability-calendar__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  font-weight: 500;
+}
+.availability-calendar__checkbox input {
+  accent-color: #006d36;
+}
+.availability-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.76rem;
+}
+.calendar-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.calendar-key:before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: #006d36;
+}
+.calendar-key--pending:before {
+  background: #b67907;
+}
+.calendar-key--occupied:before {
+  background: #2563a6;
+}
+.calendar-key--release:before {
+  background: #b42318;
+}
+.calendar-key--cancelled:before {
+  background: #8a9690;
+}
+.availability-calendar__note,
+.availability-calendar__updated {
+  color: var(--text-muted, #66736b);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.availability-calendar__scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--border-subtle, #dce5df);
+  border-radius: 8px;
+}
+.availability-calendar__table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.8rem;
+}
+.availability-calendar__table caption {
+  text-align: left;
+  padding: 10px 12px;
+  font-weight: 700;
+  background: var(--bg-card, #f7f8f4);
+}
+.availability-calendar__table th:first-child {
+  width: 155px;
+  position: sticky;
+  left: 0;
+  background: var(--bg-card, #fff);
+  z-index: 2;
+  text-align: left;
+  padding: 12px;
+  border-right: 1px solid var(--border-subtle, #dce5df);
+}
+.availability-calendar__table thead th {
+  background: var(--bg-card, #f7f8f4);
+  height: 44px;
+}
+.availability-calendar__table td {
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+.availability-calendar__table tr {
+  border-top: 1px solid var(--border-subtle, #dce5df);
+}
+.availability-calendar__table tbody th span {
+  display: block;
+  font-weight: 400;
+  margin-top: 5px;
+  color: var(--text-muted, #66736b);
+}
+.availability-calendar__state {
+  font-size: 0.66rem;
+  letter-spacing: 0.03em;
+}
+.availability-calendar__table .availability-calendar__state--ocupado {
+  color: #b42318;
+}
+.availability-calendar__table .availability-calendar__state--mantenimiento {
+  color: #956407;
+}
+.availability-calendar__axis {
+  display: block;
+  position: relative;
+  margin: 0 14px;
+  height: 20px;
+}
+.availability-calendar__axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+.availability-calendar__axis span:first-child {
+  transform: none;
+}
+.availability-calendar__axis span:last-child {
+  transform: translateX(-100%);
+}
+.availability-calendar__booking {
+  margin: 5px 0 12px;
+}
+.availability-calendar__booking-label {
+  font-size: 0.72rem;
+  margin: 0 0 4px;
+  color: var(--text-muted, #66736b);
+}
+.availability-calendar__track {
+  position: relative;
+  height: 30px;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(12.5% - 1px),
+      #dce5df calc(12.5% - 1px),
+      #dce5df 12.5%
+    ),
+    #f1f8f3;
+  border-radius: 4px;
+}
+.availability-calendar__segment {
+  position: absolute;
+  top: 2px;
+  height: 26px;
+  min-width: 5px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: #006d36;
+  color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0 5px;
+  text-align: left;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+.availability-calendar__segment--pending {
+  background: #8c5d05;
+}
+.availability-calendar__segment--occupied {
+  background: #2563a6;
+}
+.availability-calendar__segment--contracted {
+  background: #3279a9;
+}
+.availability-calendar__segment--overstay {
+  background: #b42318;
+}
+.availability-calendar__segment--release {
+  background: repeating-linear-gradient(
+    135deg,
+    #fff0ee 0,
+    #fff0ee 6px,
+    #fbd5d0 6px,
+    #fbd5d0 12px
+  );
+  border: 1px dashed #b42318;
+  color: #8f2118;
+}
+.availability-calendar__segment--cancelled,
+.availability-calendar__segment--completed {
+  background: #edf0ee;
+  color: #52645a;
+  border: 1px solid #aebbb3;
+}
+.availability-calendar__segment--cancelled {
+  text-decoration: line-through;
+}
+.availability-calendar__segment:focus-visible,
+.availability-calendar button:focus-visible,
+.availability-calendar__scroll:focus-visible {
+  outline: 3px solid #22c55e;
+  outline-offset: 2px;
+  z-index: 3;
+}
+.availability-calendar__segment:hover {
+  filter: brightness(0.93);
+}
+.availability-calendar__empty {
+  padding: 12px;
+  background: #f1f8f3;
+  border-radius: 5px;
+  color: #40694d;
+  font-size: 0.77rem;
+}
+.availability-calendar__empty--check {
+  background: #fff5e8;
+  color: #8c540d;
+}
+.availability-calendar__detail {
+  border: 1px solid var(--border-subtle, #dce5df);
+  border-left: 4px solid #006d36;
+  border-radius: 8px;
+  padding: 15px;
+  margin-top: 16px;
+}
+.availability-calendar__detail h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.availability-calendar__detail dl {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) 1fr;
+  gap: 8px 14px;
+  font-size: 0.84rem;
+  margin-bottom: 0;
+}
+.availability-calendar__detail dt {
+  font-weight: 700;
+}
+.availability-calendar__detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.availability-calendar button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+@media (max-width: 640px) {
+  .availability-calendar {
+    padding: 12px;
+  }
+  .availability-calendar__header > button {
+    width: 100%;
+  }
+  .availability-calendar__filters > div {
+    width: 100%;
+  }
+  .availability-calendar__filters select {
+    width: 100%;
+  }
+  .availability-calendar__detail dl {
+    grid-template-columns: 1fr;
+  }
+  .availability-calendar__detail dd {
+    margin-bottom: 6px;
+  }
+  .availability-calendar__date input {
+    flex: 1;
+    min-width: 125px;
+  }
+}
+
+.calendar-key--overstay:before {
+  background: #b42318;
+}
+.calendar-key--release:before {
+  background: repeating-linear-gradient(
+    135deg,
+    #fff0ee 0,
+    #fff0ee 3px,
+    #f1a79e 3px,
+    #f1a79e 6px
+  );
+  border: 1px dashed #b42318;
+}
+.availability-calendar__mobile-hint {
+  display: none;
+}
+.availability-calendar__detail:focus {
+  outline: 2px solid #22c55e;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .availability-calendar__mobile-hint {
+    display: block;
+    color: var(--text-muted, #66736b);
+    font-size: 0.78rem;
+  }
+}

@@ -72,7 +72,7 @@ export const ParkingCardGrid: React.FC<ParkingCardGridProps> = ({
             <div style={{ background: '#FFFFFF', borderRadius: '8px', border: '1px solid #E2E8F0', padding: '3.5rem', textAlign: 'center' }}>
                 <i className="fa-solid fa-square-parking" style={{ fontSize: '2rem', color: '#94A3B8', marginBottom: '0.75rem' }}></i>
                 <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: '0 0 0.35rem 0' }}>
-                    No se encontraron parqueos con estos filtros
+                    No se encontraron parqueos con estos filtros. Cambia la búsqueda o selecciona Todas las categorías.
                 </h4>
                 <p style={{ fontSize: '0.82rem', color: '#64748B', margin: 0 }}>
                     Intenta cambiar la categoría o buscar por otra calle o zona.

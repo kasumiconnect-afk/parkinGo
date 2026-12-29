@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -306,7 +307,7 @@ export const EstacionamientoLocationPicker: React.FC<EstacionamientoLocationPick
           position: 'relative',
         }}
       >
-        <MapContainer
+        <MapContainer {...LEAFLET_MAP_OPTIONS}
           center={coordinates ? [coordinates.lat, coordinates.lng] : defaultCenter}
           zoom={coordinates ? 15 : 13}
           scrollWheelZoom={false}

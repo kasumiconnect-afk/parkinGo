@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 // src/modules/driver/presentation/components/InteractiveGpsMap.tsx
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
@@ -266,7 +267,7 @@ export const InteractiveGpsMap: React.FC<InteractiveGpsMapProps> = ({
           <span>Mi Ubicación</span>
         </button>
 
-        <MapContainer
+        <MapContainer {...LEAFLET_MAP_OPTIONS}
           center={[driverPosition.lat, driverPosition.lng]}
           zoom={14}
           scrollWheelZoom={true}
@@ -394,7 +395,8 @@ export const InteractiveGpsMap: React.FC<InteractiveGpsMapProps> = ({
                 </span>
               </div>
               <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '0.15rem' }}>
-                Tiempo estimado: {activeParking.realEstimatedMinutes} mins • Lectura de placa automatizada
+                {!userCoords && <span>Ubicación de referencia: Santa Cruz; permite GPS para calcular desde tu posición. </span>}
+                Estimación en línea recta (25 km/h): {activeParking.realEstimatedMinutes} mins • Control de acceso por QR
               </div>
             </div>
 

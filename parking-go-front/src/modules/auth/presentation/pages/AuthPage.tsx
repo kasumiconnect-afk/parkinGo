@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LoginForm } from '../components/LoginForm';
 import { RegisterForm } from '../components/RegisterForm';
+import { PasswordRecoveryForm } from '../components/PasswordRecoveryForm';
 import logoImg from '../../../../assets/logo.png';
 import vehiculoImg from '../../../../assets/Vehiculo.png';
 
 export const AuthPage = () => {
     const [searchParams] = useSearchParams();
     const mode = searchParams.get('mode');
+    const recovery = mode === 'forgot-password' || mode === 'reset-password';
     
     const [activeTab, setActiveTab] = useState<'login' | 'register'>(
         (mode === 'register' || mode === 'registro') ? 'register' : 'login'
@@ -77,30 +79,31 @@ export const AuthPage = () => {
                 <div className="auth-card">
                     <div className="auth-card-header">
                         <h2 className="auth-card-title">
-                            {activeTab === 'register' ? 'Crear una Cuenta' : '¡Bienvenido de Nuevo!'}
+                            {recovery ? (mode === 'reset-password' ? 'Cambiar contraseña' : 'Recuperar contraseña') : activeTab === 'register' ? 'Crear una Cuenta' : '¡Bienvenido de Nuevo!'}
                         </h2>
                         <p className="auth-card-subtitle">
-                            {activeTab === 'register' ? 'Únete a ParkinGo y gestiona o reserva parqueos en Bolivia' : 'Ingresa tus credenciales para acceder a tu panel'}
+                            {recovery ? 'Recupera el acceso a tu cuenta de ParkinGo' : activeTab === 'register' ? 'Únete a ParkinGo y gestiona o reserva parqueos en Bolivia' : 'Ingresa tus credenciales para acceder a tu panel'}
                         </p>
                     </div>
 
-                    <div className="auth-tabs-container">
+                    {!recovery && <div className="auth-tabs-container">
                         <button type="button" className={`auth-tab-btn ${activeTab === 'login' ? 'active' : ''}`} onClick={() => setActiveTab('login')}>
                             <i className="fa-solid fa-right-to-bracket"></i> Iniciar Sesión
                         </button>
                         <button type="button" className={`auth-tab-btn ${activeTab === 'register' ? 'active' : ''}`} onClick={() => setActiveTab('register')}>
                             <i className="fa-solid fa-user-plus"></i> Registrarse
                         </button>
-                    </div>
+                    </div>}
 
-                    {activeTab === 'login' && <LoginForm />}
-                    {activeTab === 'register' && (
+                    {recovery && <PasswordRecoveryForm key={mode} reset={mode === 'reset-password'} />}
+                    {!recovery && activeTab === 'login' && <LoginForm />}
+                    {!recovery && activeTab === 'register' && (
                         <RegisterForm onSwitchToLogin={() => setActiveTab('login')} />
                     )}
 
                     <div className="auth-card-footer">
                         Al ingresar o registrarte en ParkinGo, aceptas nuestros<br />
-                        <a href="#">Términos y Condiciones</a> y nuestra <a href="#">Política de Privacidad</a>.
+                        <Link to="/terminos">Términos y Condiciones</Link> y nuestra <Link to="/privacidad">Política de Privacidad</Link>.
                     </div>
                 </div>
             </div>

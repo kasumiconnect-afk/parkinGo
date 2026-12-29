@@ -22,7 +22,7 @@ export class HttpDriverRepository implements DriverRepository {
         if (response?.data && Array.isArray(response.data)) {
             return DriverParkingMapper.toDomainList(response.data);
         }
-        return [];
+        throw new Error('No se pudo interpretar la respuesta del servidor. Reintenta la consulta.');
     }
 
     async getVehicles(): Promise<DriverVehicle[]> {
@@ -49,7 +49,7 @@ export class HttpDriverRepository implements DriverRepository {
                 createdAt: v.fechaCreado,
             }));
         }
-        return [];
+        throw new Error('No se pudo interpretar la respuesta del servidor. Reintenta la consulta.');
     }
 
     async addVehicle(payload: CreateVehiclePayload): Promise<DriverVehicle> {
@@ -180,7 +180,7 @@ export class HttpDriverRepository implements DriverRepository {
         if (response?.data && Array.isArray(response.data)) {
             return response.data;
         }
-        return [];
+        throw new Error('No se pudo interpretar la respuesta del servidor. Reintenta la consulta.');
     }
 
     async cotizarReserva(payload: CotizarReservaPayload): Promise<CotizacionReservaResult> {
@@ -231,7 +231,8 @@ export class HttpDriverRepository implements DriverRepository {
     }
 
     async createBooking(payload: CreateBookingPayload): Promise<DriverBooking> {
-        const ahora = new Date();
+        const ahora = payload.inicioReserva ? new Date(payload.inicioReserva) : new Date();
+        if (!Number.isFinite(ahora.getTime())) throw new Error('La fecha de ingreso no es válida.');
         const fin = new Date(ahora.getTime() + payload.durationHours * 60 * 60 * 1000);
 
         let vehiculoId = payload.vehiculoId;
@@ -251,7 +252,9 @@ export class HttpDriverRepository implements DriverRepository {
 
         if (payload.detallesEspacios && payload.detallesEspacios.length > 0) {
             const boleta = await this.crearReserva({
+                modalidad: payload.modalidad ?? 'HORA',
                 estacionamientoId: payload.parkingId,
+                metodoPago: payload.paymentMethod ?? 'EFECTIVO',
                 espacios: payload.detallesEspacios.map((d) => ({
                     espacioId: d.espacioId,
                     vehiculoId,
@@ -281,7 +284,9 @@ export class HttpDriverRepository implements DriverRepository {
         }
 
         const boleta = await this.crearReserva({
+            modalidad: payload.modalidad ?? 'HORA',
             estacionamientoId: payload.parkingId,
+            metodoPago: payload.paymentMethod ?? 'EFECTIVO',
             espacios: [
                 {
                     espacioId,
@@ -308,6 +313,7 @@ export class HttpDriverRepository implements DriverRepository {
     }
 
     async createReview(_payload: CreateReviewPayload): Promise<DriverReview> {
+        void _payload;
         throw new Error('Las reseñas de conductor se gestionan mediante el módulo de calificaciones vinculado a una reserva.');
     }
 

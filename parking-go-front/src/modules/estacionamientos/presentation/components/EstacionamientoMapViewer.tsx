@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 import React, { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -71,7 +72,7 @@ export const EstacionamientoMapViewer: React.FC<EstacionamientoMapViewerProps> =
       }}
     >
       <div style={{ height, width: '100%', position: 'relative' }}>
-        <MapContainer
+        <MapContainer {...LEAFLET_MAP_OPTIONS}
           center={[latitud, longitud]}
           zoom={15}
           scrollWheelZoom={false}

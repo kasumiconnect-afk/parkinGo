@@ -17,6 +17,9 @@ export const useConfirmarPagoMutation = () => {
   return useMutation({
     mutationFn: (payload: ConfirmarPagoPayload) => reservaAccessRepository.confirmarPago(payload),
     onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['reservation-notices'] });
+      queryClient.invalidateQueries({ queryKey: ['parking-admin', 'operators'] });
+      queryClient.invalidateQueries({ queryKey: ['parking-admin', 'operator-report'] });
       queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
       queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
       // Invalidar caché de reservas del establecimiento y del conductor
@@ -40,6 +43,9 @@ export const useRegistrarMovimientoMutation = () => {
   return useMutation({
     mutationFn: (payload: RegistrarMovimientoPayload) => reservaAccessRepository.registrarMovimiento(payload),
     onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['reservation-notices'] });
+      queryClient.invalidateQueries({ queryKey: ['parking-admin', 'operators'] });
+      queryClient.invalidateQueries({ queryKey: ['parking-admin', 'operator-report'] });
       queryClient.invalidateQueries({ queryKey: ['public-parking-catalog'] });
       queryClient.invalidateQueries({ queryKey: DRIVER_KEYS.parkings() });
       queryClient.invalidateQueries({ queryKey: ['reservas'] });

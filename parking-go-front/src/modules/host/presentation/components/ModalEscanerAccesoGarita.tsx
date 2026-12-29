@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { showToast } from '../../../../core/utils/toastr';
 // src/modules/host/presentation/components/ModalEscanerAccesoGarita.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
@@ -208,7 +210,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
   }, [isOpen, onClose]);
 
   const handleCobrarEnEfectivo = async () => {
-    if (!resultado?.valido || !resultado.reservaId || !resultado.requiereCobroEfectivo) return;
+    if (confirmarPagoMutation.isPending || !resultado?.valido || !resultado.reservaId || !resultado.requiereCobroEfectivo) return;
     const monto = Number(montoEntregado);
     if (!Number.isFinite(monto) || monto < (resultado.montoTotal ?? 0)) return;
 
@@ -219,6 +221,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
         montoEntregado: monto,
         notas: 'Cobrado y validado en garita con token QR',
       });
+      showToast.success('Cobro en efectivo registrado correctamente.', 'Control de acceso');
       setResultado((prev) =>
         prev
           ? {
@@ -235,12 +238,12 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
       }
     } catch (err) {
       console.error('Error al registrar pago en garita:', err);
-      alert('No se pudo registrar el cobro en efectivo. Verifica la conexión.');
+      showToast.error(feedbackError(err, 'No se pudo registrar el cobro en efectivo. Verifica la conexión.'), 'Control de acceso');
     }
   };
 
   const handleRegistrarMovimiento = async (tipo: 'ENTRADA' | 'SALIDA') => {
-    if (!resultado?.valido || !resultado.reservaId || resultado.requiereCobroEfectivo || resultado.siguienteAccion !== tipo) return;
+    if (registrarMovimientoMutation.isPending || !resultado?.valido || !resultado.reservaId || resultado.requiereCobroEfectivo || resultado.siguienteAccion !== tipo) return;
 
     try {
       await registrarMovimientoMutation.mutateAsync({
@@ -251,6 +254,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
         notas: tipo === 'ENTRADA' ? 'Ingreso validado en Garita' : 'Salida validada en Garita',
       });
 
+      showToast.success(tipo === 'ENTRADA' ? 'Entrada registrada correctamente.' : 'Salida registrada correctamente. La plaza quedó liberada si finalizó su ocupación.', 'Control de acceso');
       await handleProcesarToken(manualToken);
 
       if (onAccesoConfirmado) {
@@ -264,7 +268,7 @@ export const ModalEscanerAccesoGarita: React.FC<ModalEscanerAccesoGaritaProps> =
           ? err.response.data.message.join(', ')
           : err.response.data.message;
       }
-      alert(errorMsg);
+      showToast.error(feedbackError(err, errorMsg), 'Control de acceso');
     }
   };
 

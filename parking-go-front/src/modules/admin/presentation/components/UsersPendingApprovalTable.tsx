@@ -1,5 +1,5 @@
 import React from 'react';
-import { BACKEND_URL } from '../../../../core/api/parkingoApi';
+import { useVerificationDocument } from '../../application/useVerificationDocument';
 import type { AdminUser } from '../../domain/AdminUser';
 
 interface UsersPendingApprovalTableProps {
@@ -17,6 +17,7 @@ export const UsersPendingApprovalTable: React.FC<UsersPendingApprovalTableProps>
     onRejectUser,
     updatingUserId,
 }) => {
+    const documentAccess = useVerificationDocument();
     const getRoleBadge = (roleName?: string) => {
         if (roleName === 'HOST') {
             return {
@@ -65,7 +66,7 @@ export const UsersPendingApprovalTable: React.FC<UsersPendingApprovalTableProps>
                     <i className="fa-solid fa-check-double" style={{ fontSize: '1.6rem' }}></i>
                 </div>
                 <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: '0 0 0.35rem 0' }}>
-                    ¡Al día! No hay usuarios pendientes de aprobación
+                    No hay usuarios pendientes de aprobación en esta consulta. Las nuevas solicitudes aparecerán aquí.
                 </h4>
                 <p style={{ fontSize: '0.82rem', color: '#64748B', margin: 0, maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
                     Todos los registros de Anfitriones y Administradores de Parqueo han sido evaluados y aprobados.
@@ -188,21 +189,13 @@ export const UsersPendingApprovalTable: React.FC<UsersPendingApprovalTableProps>
 
                                     {/* Documento PDF Adjunto */}
                                     <td style={{ padding: '0.85rem 1.15rem' }}>
+                                        {documentAccess.isError && documentAccess.fileUrl === doc?.fileUrl && <p role="alert">No se pudo abrir el documento. Comprueba tu sesión y vuelve a intentarlo.</p>}
                                         {doc ? (
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                                                 <button
                                                     type="button"
-                                                    onClick={() => {
-                                                        const baseUrl = doc.fileUrl.startsWith('http')
-                                                            ? doc.fileUrl
-                                                            : `${BACKEND_URL}${doc.fileUrl.startsWith('/') ? '' : '/'}${doc.fileUrl}`;
-                                                        const token = localStorage.getItem('parkingo_token');
-                                                        const separator = baseUrl.includes('?') ? '&' : '?';
-                                                        const authenticatedUrl = token
-                                                            ? `${baseUrl}${separator}token=${encodeURIComponent(token)}`
-                                                            : baseUrl;
-                                                        window.open(authenticatedUrl, '_blank', 'noopener,noreferrer');
-                                                    }}
+                                                    onClick={() => documentAccess.openDocument(doc.fileUrl)}
+                                                    disabled={documentAccess.isPending}
                                                     style={{
                                                         display: 'inline-flex',
                                                         alignItems: 'center',

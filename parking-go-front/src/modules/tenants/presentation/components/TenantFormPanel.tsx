@@ -132,7 +132,7 @@ export const TenantFormPanel: React.FC<TenantFormPanelProps> = ({
                         <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4 }}>
                             {isEdit
                                 ? 'Actualiza los datos comerciales y tributarios del tenant'
-                                : 'Completa los datos de la empresa. Se habilitará automáticamente y recibirás confirmación por correo'}
+                                : 'Completa los datos de la empresa. Verás la confirmación cuando el servidor termine el registro.'}
                         </p>
                     </div>
                 </div>

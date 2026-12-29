@@ -234,7 +234,7 @@ export const AdminSolicitudesTable: React.FC<AdminSolicitudesTableProps> = ({
                   <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>📭</div>
                   <h4 style={{ margin: 0, color: '#334155', fontWeight: 700 }}>No hay solicitudes encontradas</h4>
                   <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem' }}>
-                    {searchTerm ? 'No se encontraron registros que coincidan con la búsqueda.' : 'No existen solicitudes en este estado.'}
+                    {searchTerm ? 'No se encontraron coincidencias. Limpia la búsqueda o selecciona otro estado.' : 'No existen solicitudes en este estado. Revisa los demás estados o vuelve cuando se registren nuevas solicitudes.'}
                   </p>
                 </td>
               </tr>

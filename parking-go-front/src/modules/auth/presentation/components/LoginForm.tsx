@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { showToast } from '../../../../core/utils/toastr';
 import { postAuthPath } from '../../domain/reservationNavigation';
 import { preloadRoleWorkspace } from '../../../../core/routing/routePreloader';
-import { PARKINGO_CONTACT_LINK } from '../../../landing/domain/contact';
 
 export const LoginForm = () => {
     const [email, setEmail] = useState('');
@@ -29,7 +28,7 @@ export const LoginForm = () => {
         if (!email.trim() || !password) {
             const validationMessage = 'Por favor complete el correo electrónico y la contraseña.';
             setError(validationMessage);
-            showToast.warning(validationMessage, 'Campos requeridos');
+            showToast.warning(validationMessage, 'Acceso');
             return;
         }
 
@@ -98,7 +97,7 @@ export const LoginForm = () => {
                         <input type="checkbox" id="login-remember" defaultChecked />
                         <span>Recordar mi sesión</span>
                     </label>
-                    <a href={PARKINGO_CONTACT_LINK} className="forgot-password-link">Contactar soporte</a>
+                    <Link to={`/auth?mode=forgot-password${reservationParams.get('parkingId') ? `&parkingId=${encodeURIComponent(reservationParams.get('parkingId')!)}` : ''}`} className="forgot-password-link">Olvidé mi contraseña</Link>
                 </div>
 
                 <button type="submit" className={`btn-auth-submit ${loading ? 'loading' : ''}`} disabled={loading}>

@@ -1,0 +1,105 @@
+.reservation-reminders {
+  margin: 0 0 1.15rem;
+  border: 1px solid var(--border-subtle, #dce5df);
+  border-radius: 10px;
+  background: var(--bg-card, #fff);
+  color: var(--text-main, #183528);
+  padding: 12px 15px;
+  min-width: 0;
+}
+.reservation-reminders__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reservation-reminders__toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 4px 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.reservation-reminders__toggle i {
+  color: #006d36;
+}
+.reservation-reminders__count {
+  border-radius: 12px;
+  background: #edf5ee;
+  color: #063d25;
+  padding: 3px 9px;
+  font-size: 0.73rem;
+}
+.reservation-reminders__count--urgent {
+  background: #fff0df;
+  color: #8c4a00;
+}
+.reservation-reminders__note {
+  font-size: 0.78rem;
+  color: var(--text-muted, #66736b);
+  line-height: 1.5;
+}
+.reservation-reminders__body {
+  margin-top: 10px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+  padding-top: 8px;
+  font-size: 0.84rem;
+}
+.reservation-reminders__body ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.reservation-reminders__item {
+  border-left: 3px solid #006d36;
+  padding: 10px;
+  background: #f1f8f3;
+  color: #183528;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.reservation-reminders__item span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+.reservation-reminders__item--urgent {
+  border-left-color: #b86b08;
+  background: #fff6e8;
+  color: #6e4209;
+}
+.reservation-reminders button:focus-visible {
+  outline: 3px solid #22c55e;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .reservation-reminders {
+    padding: 10px;
+  }
+  .reservation-reminders__header > .btn {
+    width: 100%;
+  }
+  .reservation-reminders__toggle {
+    font-size: 0.81rem;
+  }
+}
+
+/* Scope the layout adjustment to reminder toasts; preserve the shared feedback design. */
+#toast-container > .toast[data-reservation-reminder] {
+  display: block !important;
+  width: min(340px, calc(100vw - 40px)) !important;
+  max-width: calc(100vw - 40px);
+  overflow-wrap: anywhere;
+}

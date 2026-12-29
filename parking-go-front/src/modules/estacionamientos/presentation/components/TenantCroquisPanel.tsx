@@ -1,3 +1,4 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Stage, Layer, Transformer } from 'react-konva';
 import type Konva from 'konva';
@@ -480,7 +481,7 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
       if (plazasActuales.length >= 1) {
         showToast.warning(
           'El rol Anfitrión está limitado a diagramar un único espacio o plaza en el croquis.',
-          'Límite C2C',
+          'Croquis',
         );
         return;
       }
@@ -575,9 +576,9 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
   // Aplicar nuevas dimensiones métricas del grid / lienzo
   const handleApplyDimensions = (newWidth: number, newHeight: number) => {
     setCanvasDimensions({ width: newWidth, height: newHeight });
-    showToast.success(
+    showToast.info(
       `Dimensiones del grid ajustadas a ${pxToMeters(newWidth).toFixed(1)}m × ${pxToMeters(newHeight).toFixed(1)}m (${newWidth} × ${newHeight} px).`,
-      'Grid'
+      'Croquis'
     );
   };
 
@@ -597,7 +598,7 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
   // Guardar la distribución en el backend
   const handleSaveCroquis = async () => {
     if (!selectedNivelId) {
-      showToast.error('Debes seleccionar un nivel para guardar el croquis.', 'Error');
+      showToast.error('Debes seleccionar un nivel para guardar el croquis.', 'Croquis');
       return;
     }
 
@@ -606,7 +607,7 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
       if (plazas.length > 1) {
         showToast.error(
           'No puedes guardar el croquis: como Anfitrión solo puedes diagramar una única plaza (ESPACIO).',
-          'Límite de Plazas',
+          'Croquis',
         );
         return;
       }
@@ -635,13 +636,13 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
           fondoOpacidad: currentFondoOpacidad,
         },
       });
-      showToast.success('¡Distribución del croquis guardada exitosamente!', 'Croquis 2D');
+      showToast.success('¡Distribución del croquis guardada exitosamente!', 'Croquis');
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         const msg = err.response?.data?.message || 'Error al guardar el croquis.';
-        showToast.error(Array.isArray(msg) ? msg.join(', ') : msg, 'Error');
+        showToast.error(feedbackError(err, msg), 'Croquis');
       } else {
-        showToast.error('Ocurrió un error inesperado al guardar.', 'Error');
+        showToast.error(feedbackError(err, 'Ocurrió un error inesperado al guardar.'), 'Croquis');
       }
     }
   };
@@ -653,7 +654,7 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
     fondoOpacidad: number;
   }) => {
     setFondoConfig(config);
-    showToast.success('Textura / fondo de suelo aplicado.', 'Croquis 2D');
+    showToast.info('Fondo aplicado en el editor. Guarda el croquis para conservar el cambio.', 'Croquis');
   };
 
   // Sincronizar y recargar en caliente el contenido y estados del nivel
@@ -664,9 +665,9 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
         refetchCroquis(),
         refetchNiveles(),
       ]);
-      showToast.success('Espacios y croquis sincronizados con el servidor.', 'Croquis 2D');
+      showToast.success('Espacios y croquis sincronizados con el servidor.', 'Croquis');
     } catch {
-      showToast.error('No se pudo sincronizar el contenido del croquis.', 'Error');
+      showToast.error('No se pudo sincronizar el contenido del croquis.', 'Croquis');
     }
   }, [refetchEspacios, refetchCroquis, refetchNiveles]);
 
@@ -736,7 +737,7 @@ export const TenantCroquisPanel: React.FC<TenantCroquisPanelProps> = ({
           No hay niveles configurados
         </h3>
         <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '0.35rem auto 1rem auto' }}>
-          Para diagramar un croquis con Konva primero debes registrar los pisos o plantas físicas del parqueo.
+          Primero registra los pisos o niveles físicos del parqueo. Después selecciona un nivel para ubicar sus plazas y guardar el croquis.
         </p>
         {onGoToNiveles && (
           <button

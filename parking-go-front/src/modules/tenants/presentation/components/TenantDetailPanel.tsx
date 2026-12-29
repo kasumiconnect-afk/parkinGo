@@ -1,3 +1,4 @@
+import { LEAFLET_MAP_OPTIONS } from '../../../../core/utils/leafletOptions';
 // src/modules/tenants/presentation/components/TenantDetailPanel.tsx
 import React, { useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
@@ -585,7 +586,7 @@ export const TenantDetailPanel: React.FC<TenantDetailPanelProps> = ({
                                                 boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.06)',
                                             }}
                                         >
-                                            <MapContainer
+                                            <MapContainer {...LEAFLET_MAP_OPTIONS}
                                                 center={[tenant.latitud!, tenant.longitud!]}
                                                 zoom={15}
                                                 scrollWheelZoom={false}

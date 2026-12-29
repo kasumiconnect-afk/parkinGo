@@ -1,3 +1,5 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuthStore } from '../../../../store/useAuthStore';
@@ -34,7 +36,7 @@ export const TenantNivelesPanel: React.FC<TenantNivelesPanelProps> = ({
 
   const openCreateModal = () => {
     if (hasReachedHostLevelLimit) {
-      showToast.warning('El rol Anfitrión solo tiene permitido registrar 1 nivel de estacionamiento.', 'Límite C2C');
+      showToast.warning('El rol Anfitrión solo tiene permitido registrar 1 nivel de estacionamiento.', 'Niveles');
       return;
     }
     setCodigoInput('');
@@ -83,9 +85,7 @@ export const TenantNivelesPanel: React.FC<TenantNivelesPanelProps> = ({
       return;
     }
 
-    const confirmed = window.confirm(
-      `¿Estás seguro de eliminar permanentemente el nivel "${nivel.codigo}"?`,
-    );
+    const confirmed = (await confirmAction(`¿Estás seguro de eliminar permanentemente el nivel "${nivel.codigo}"?`));
     if (!confirmed) return;
 
     setDeletingId(nivel.id);
@@ -96,9 +96,9 @@ export const TenantNivelesPanel: React.FC<TenantNivelesPanelProps> = ({
       if (axios.isAxiosError(err)) {
         const msg =
           err.response?.data?.message || 'Error al eliminar el nivel.';
-        showToast.error(Array.isArray(msg) ? msg.join(', ') : msg, 'Error');
+        showToast.error(feedbackError(err, msg), 'Niveles');
       } else {
-        showToast.error('Error inesperado al eliminar el nivel.', 'Error');
+        showToast.error(feedbackError(err, 'Error inesperado al eliminar el nivel.'), 'Niveles');
       }
     } finally {
       setDeletingId(null);

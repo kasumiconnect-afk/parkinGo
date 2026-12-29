@@ -53,7 +53,7 @@ export const ParkingOperatorTopbar: React.FC<ParkingOperatorTopbarProps> = ({
                 <div className="live-occupancy-badge" style={{ background: '#F0FDF4', borderColor: '#86EFAC', color: '#166534' }}>
                     <div className="pulse-dot"></div>
                     <span>
-                        Turno: <strong>Activo en Caseta</strong>
+                        Sesión: <strong>Operador autenticado</strong>
                     </span>
                 </div>
 

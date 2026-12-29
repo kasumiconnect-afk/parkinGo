@@ -1,3 +1,6 @@
+import { feedbackError } from '../../../../core/utils/feedbackError';
+import { confirmAction } from '../../../../core/utils/confirmAction';
+import { imageUploadError } from '../../domain/imageUploadValidation';
 import React, { useRef, useState } from 'react';
 import { BACKEND_URL } from '../../../../core/api/parkingoApi';
 import type { FotoEstacionamientoModel } from '../../domain/Estacionamiento';
@@ -30,22 +33,22 @@ export const GaleriaFotosEnterprise: React.FC<GaleriaFotosEnterpriseProps> = ({
 
     const fileList: File[] = Array.from(files);
 
-    // Validar tipo de archivo
-    const validImages = fileList.filter((f) => f.type.startsWith('image/'));
-    if (validImages.length === 0) {
-      showToast.error('Por favor selecciona solo archivos de imagen válidos (PNG, JPG, WEBP).', 'Formato Inválido');
+    const error = imageUploadError(fileList, 'photos');
+    if (error) {
+      showToast.error(error, 'Galería');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
+    const validImages = fileList;
 
     try {
       await subirMutation.mutateAsync(validImages);
       showToast.success(
         `¡${validImages.length} fotografía(s) subida(s) exitosamente a la galería!`,
-        'Galería Actualizada',
+        'Galería',
       );
     } catch (err: unknown) {
-      showToast.error('Error al subir las fotografías. Inténtalo nuevamente.', 'Error de Carga');
+      showToast.error(feedbackError(err, 'Error al subir las fotografías. Inténtalo nuevamente.'), 'Galería');
       console.error('Error al subir fotos:', err);
     } finally {
       if (fileInputRef.current) {
@@ -56,7 +59,7 @@ export const GaleriaFotosEnterprise: React.FC<GaleriaFotosEnterpriseProps> = ({
 
   const handleEliminarFoto = async (e: React.MouseEvent, foto: FotoEstacionamientoModel) => {
     e.stopPropagation();
-    if (!window.confirm('¿Estás seguro de que deseas eliminar permanentemente esta fotografía de la galería?')) {
+    if (!(await confirmAction('¿Estás seguro de que deseas eliminar permanentemente esta fotografía de la galería?'))) {
       return;
     }
 
@@ -65,7 +68,7 @@ export const GaleriaFotosEnterprise: React.FC<GaleriaFotosEnterpriseProps> = ({
       await eliminarMutation.mutateAsync(foto.id);
       showToast.success('Fotografía eliminada de la galería.', 'Galería');
     } catch (err: unknown) {
-      showToast.error('No se pudo eliminar la fotografía seleccionada.', 'Error');
+      showToast.error(feedbackError(err, 'No se pudo eliminar la fotografía seleccionada.'), 'Galería');
       console.error('Error al eliminar foto:', err);
     } finally {
       setDeletingId(null);
@@ -98,7 +101,7 @@ export const GaleriaFotosEnterprise: React.FC<GaleriaFotosEnterpriseProps> = ({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept="image/png,image/jpeg,image/webp"
         onChange={handleFileSelect}
         style={{ display: 'none' }}
       />
@@ -252,7 +255,7 @@ export const GaleriaFotosEnterprise: React.FC<GaleriaFotosEnterpriseProps> = ({
                 letterSpacing: '0.03em',
               }}
             >
-              No hay fotografías en la galería
+              No hay fotografías en la galería. El propietario puede añadirlas desde la opción de subir fotos.
             </h5>
             <p style={{ fontSize: '0.78rem', color: '#64748B', maxWidth: '380px', margin: '0 auto 0.75rem auto' }}>
               {readOnly

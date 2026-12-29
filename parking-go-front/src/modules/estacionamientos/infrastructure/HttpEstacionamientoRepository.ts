@@ -11,9 +11,22 @@ import type {
 import type { EstacionamientoRepository } from '../domain/EstacionamientoRepository';
 
 export class HttpEstacionamientoRepository implements EstacionamientoRepository {
+  async actualizarNombre(
+    id: string,
+    nombre: string,
+  ): Promise<EstacionamientoModel> {
+    const response = await parkingoApi.put<EstacionamientoModel>(
+      `/estacionamientos/${id}/nombre`,
+      { nombre },
+    );
+    return response.data;
+  }
+
   async getMiEstacionamiento(): Promise<EstacionamientoModel | null> {
     try {
-      const response = await parkingoApi.get<EstacionamientoModel | null>('/estacionamientos/me');
+      const response = await parkingoApi.get<EstacionamientoModel | null>(
+        '/estacionamientos/me',
+      );
       return response.data;
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 404) {
@@ -43,18 +56,27 @@ export class HttpEstacionamientoRepository implements EstacionamientoRepository 
       });
     }
 
-    const response = await parkingoApi.post<EstacionamientoModel>('/estacionamientos', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
+    const response = await parkingoApi.post<EstacionamientoModel>(
+      '/estacionamientos',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
       },
-    });
+    );
     return response.data;
   }
 
-  async listarEstacionamientos(estado?: EstadoEstacionamiento): Promise<EstacionamientoModel[]> {
-    const response = await parkingoApi.get<EstacionamientoModel[]>('/admin/estacionamientos', {
-      params: estado ? { estado } : undefined,
-    });
+  async listarEstacionamientos(
+    estado?: EstadoEstacionamiento,
+  ): Promise<EstacionamientoModel[]> {
+    const response = await parkingoApi.get<EstacionamientoModel[]>(
+      '/admin/estacionamientos',
+      {
+        params: estado ? { estado } : undefined,
+      },
+    );
     return response.data;
   }
 
@@ -65,7 +87,10 @@ export class HttpEstacionamientoRepository implements EstacionamientoRepository 
     return response.data;
   }
 
-  async rechazarEstacionamiento(id: string, motivoRechazo: string): Promise<EstacionamientoModel> {
+  async rechazarEstacionamiento(
+    id: string,
+    motivoRechazo: string,
+  ): Promise<EstacionamientoModel> {
     const response = await parkingoApi.patch<EstacionamientoModel>(
       `/admin/estacionamientos/${id}/rechazar`,
       { motivoRechazo },
@@ -80,7 +105,9 @@ export class HttpEstacionamientoRepository implements EstacionamientoRepository 
     return response.data;
   }
 
-  async actualizarHorarios(horarios: HorarioItemPayload[]): Promise<EstacionamientoModel> {
+  async actualizarHorarios(
+    horarios: HorarioItemPayload[],
+  ): Promise<EstacionamientoModel> {
     const response = await parkingoApi.put<EstacionamientoModel>(
       '/estacionamientos/me/horarios',
       { horarios },
@@ -111,7 +138,9 @@ export class HttpEstacionamientoRepository implements EstacionamientoRepository 
     return response.data;
   }
 
-  async eliminarEstacionamientoRechazado(id: string): Promise<DeleteEstacionamientoResponse> {
+  async eliminarEstacionamientoRechazado(
+    id: string,
+  ): Promise<DeleteEstacionamientoResponse> {
     const response = await parkingoApi.delete<DeleteEstacionamientoResponse>(
       `/estacionamientos/${id}`,
     );
@@ -119,4 +148,5 @@ export class HttpEstacionamientoRepository implements EstacionamientoRepository 
   }
 }
 
-export const httpEstacionamientoRepository = new HttpEstacionamientoRepository();
+export const httpEstacionamientoRepository =
+  new HttpEstacionamientoRepository();

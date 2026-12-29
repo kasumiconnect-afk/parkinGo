@@ -120,7 +120,7 @@ export const DriverFichaTecnicaCard: React.FC<DriverFichaTecnicaCardProps> = ({
     { id: 'horarios', label: 'Horarios de Atención', icon: 'fa-regular fa-clock', count: parking.horarios?.length },
     { id: 'galeria', label: 'Galería Multimedia', icon: 'fa-solid fa-camera', count: parking.fotos?.length },
     { id: 'resenas', label: 'Calificaciones', icon: 'fa-solid fa-star', count: califSummary?.total },
-    { id: 'croquis', label: 'Croquis (Próximamente)', icon: 'fa-solid fa-map' },
+    { id: 'croquis', label: 'Croquis', icon: 'fa-solid fa-map' },
   ];
 
   return (

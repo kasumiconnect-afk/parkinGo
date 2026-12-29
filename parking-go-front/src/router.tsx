@@ -1,3 +1,4 @@
+import { PublishedPolicyPage } from './modules/auth/presentation/pages/PublishedPolicyPage';
 import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate, useRouteError, isRouteErrorResponse } from 'react-router';
 import App from './App';
@@ -15,16 +16,18 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, unknown>>>(
   return lazy(async () => {
     try {
       const module = await factory();
-      sessionStorage.removeItem('chunk_retry_refreshed');
+      try { sessionStorage.removeItem('chunk_retry_refreshed'); } catch { /* Storage may be blocked; the loaded screen is still usable. */ }
       return module;
     } catch (error) {
-      const hasRefreshed = sessionStorage.getItem('chunk_retry_refreshed');
-      if (!hasRefreshed) {
-        sessionStorage.setItem('chunk_retry_refreshed', 'true');
-        window.location.reload();
-        return new Promise<{ default: T }>(() => {});
-      }
-      sessionStorage.removeItem('chunk_retry_refreshed');
+      try {
+        const hasRefreshed = sessionStorage.getItem('chunk_retry_refreshed');
+        if (!hasRefreshed) {
+          sessionStorage.setItem('chunk_retry_refreshed', 'true');
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+        sessionStorage.removeItem('chunk_retry_refreshed');
+      } catch { /* Without storage, report the original load error rather than loop or crash on storage access. */ }
       throw error;
     }
   });
@@ -247,6 +250,11 @@ export const router = createBrowserRouter([
       {
         path: 'parqueos/:parkingId',
         element: <ParkingDetailPage />
+      },
+      {
+        path: 'terminos', element: <PublishedPolicyPage />,
+      },
+      { path: 'privacidad', element: <PublishedPolicyPage privacy />,
       },
       {
         path: 'about',
