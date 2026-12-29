@@ -1,3 +1,4 @@
+import { ImageUploadService } from '../services/image-upload.service.js';
 import {
   BadRequestException,
   Injectable,
@@ -13,6 +14,7 @@ import { UploadedPhotoFile } from './registrar-estacionamiento.action.js';
 @Injectable()
 export class SubirFotosAction {
   constructor(
+    private readonly images: ImageUploadService,
     private readonly estacionamientoRepository: EstacionamientoRepository,
     private readonly tenantRepository: TenantRepository,
   ) {}
@@ -43,6 +45,7 @@ export class SubirFotosAction {
       throw new NotFoundException('No posees un estacionamiento registrado para cargar fotografías.');
     }
 
+    files = await this.images.preparePhotos(files);
     const uploadDir = path.resolve(process.cwd(), 'uploads', 'estacionamientos');
     await fs.mkdir(uploadDir, { recursive: true });
 

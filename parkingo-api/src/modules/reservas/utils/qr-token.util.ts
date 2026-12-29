@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 
-const QR_SECRET_KEY = process.env.JWT_SECRET || 'parkingo-qr-access-secret-key-2026';
+function qrSecret(): string {const value=process.env.JWT_SECRET;if(!value)throw new Error('JWT_SECRET es obligatorio para firmar accesos.');return value;}
 
 export interface TokenAccesoPayload {
   codigoReserva: string;
@@ -30,7 +30,7 @@ export class QrTokenUtil {
     const ts = payload.timestamp || Date.now();
     const dataString = `v1:${payload.codigoReserva}:${payload.clienteId}:${payload.estacionamientoId}:${payload.metodoPago}:${ts}`;
     
-    const hmac = crypto.createHmac('sha256', QR_SECRET_KEY);
+    const hmac = crypto.createHmac('sha256', qrSecret());
     hmac.update(dataString);
     const signature = hmac.digest('hex').substring(0, 16); // 16 caracteres de firma segura
 
@@ -54,7 +54,7 @@ export class QrTokenUtil {
         const [, version, codigoReserva, clienteId, estacionamientoId, metodoPago, ts, signature] = parts;
         const dataString = `${version}:${codigoReserva}:${clienteId}:${estacionamientoId}:${metodoPago}:${ts}`;
         
-        const hmac = crypto.createHmac('sha256', QR_SECRET_KEY);
+        const hmac = crypto.createHmac('sha256', qrSecret());
         hmac.update(dataString);
         const expectedSignature = hmac.digest('hex').substring(0, 16);
 

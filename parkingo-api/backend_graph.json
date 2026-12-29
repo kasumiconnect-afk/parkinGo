@@ -2,7 +2,7 @@
   "$schema": "parkingo-backend-architecture-graph",
   "version": "1.0.0",
   "description": "Grafo de arquitectura y dependencias de parkingo-api para navegación y cambios quirúrgicos sin sobrecosto de tokens.",
-  "lastUpdated": "2026-12-14",
+  "lastUpdated": "2026-12-16",
   "meta": {
     "framework": "NestJS",
     "orm": "Prisma",
@@ -15,7 +15,9 @@
       "schema": "prisma/schema.prisma"
     },
     "common": {
-      "filters": ["src/common/filters/prisma-client-exception.filter.ts"],
+      "filters": [
+        "src/common/filters/prisma-client-exception.filter.ts"
+      ],
       "guards": [
         "src/modules/auth/guards/jwt-auth.guard.ts",
         "src/modules/auth/guards/roles.guard.ts"
@@ -24,7 +26,8 @@
         "src/modules/auth/decorators/roles.decorator.ts",
         "src/modules/auth/decorators/current-user.decorator.ts"
       ]
-    }
+    },
+    "environmentValidation": "src/configuration/environment.ts"
   },
   "modules": {
     "auth": {
@@ -36,6 +39,20 @@
           "file": "src/modules/auth/controllers/auth.controller.ts",
           "prefix": "/auth",
           "endpoints": [
+            {
+              "method": "POST",
+              "path": "/forgot-password",
+              "action": "RequestPasswordResetAction",
+              "dtoIn": "RequestPasswordResetDto",
+              "summary": "Enlace temporal por correo a cuentas activas/verificadas; respuesta genérica y cooldown"
+            },
+            {
+              "method": "POST",
+              "path": "/reset-password",
+              "action": "ResetPasswordAction",
+              "dtoIn": "ResetPasswordDto",
+              "summary": "Cambio atómico de contraseña con enlace de 15 minutos ligado al hash actual; invalida sesiones"
+            },
             {
               "method": "POST",
               "path": "/login",
@@ -68,7 +85,10 @@
               "method": "POST",
               "path": "/2fa/setup",
               "action": "SetupTwoFactorAuthAction",
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Generar secreto TOTP cifrado y QR para activar 2FA en cuentas administrativas"
             },
             {
@@ -76,7 +96,10 @@
               "path": "/2fa/enable",
               "action": "EnableTwoFactorAuthAction",
               "dtoIn": "EnableTwoFactorDto",
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Validar código TOTP de 6 dígitos y habilitar 2FA obligatorio en la cuenta administrativa"
             },
             {
@@ -91,13 +114,34 @@
               "path": "/2fa/disable",
               "action": "DisableTwoFactorAuthAction",
               "dtoIn": "DisableTwoFactorDto",
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Deshabilitar 2FA en cuenta administrativa exigiendo contraseña actual y código TOTP"
             }
           ]
         }
       ],
       "actions": {
+        "RequestPasswordResetAction": {
+          "file": "src/modules/auth/actions/request-password-reset.action.ts",
+          "dtoIn": "src/modules/auth/dto/password-recovery.dto.ts",
+          "dependsOn": [
+            "PasswordRecoveryRepository",
+            "PasswordResetTokenService",
+            "MailerService"
+          ]
+        },
+        "ResetPasswordAction": {
+          "file": "src/modules/auth/actions/reset-password.action.ts",
+          "dtoIn": "src/modules/auth/dto/password-recovery.dto.ts",
+          "dependsOn": [
+            "PasswordRecoveryRepository",
+            "PasswordResetTokenService",
+            "JwtStrategy"
+          ]
+        },
         "LoginAuthAction": {
           "file": "src/modules/auth/actions/login-auth.action.ts",
           "dtoIn": "src/modules/auth/dto/login-auth.dto.ts",
@@ -168,11 +212,21 @@
             "UsuarioRepository",
             "TotpService"
           ]
+        },
+        "AuthorizeVerificationDocumentAction": {
+          "file": "src/modules/auth/actions/authorize-verification-document.action.ts",
+          "dependsOn": [
+            "JwtService",
+            "JwtStrategy.validateFresh",
+            "VerificationDocumentRepository"
+          ],
+          "description": "Autoriza documentos por sesión vigente y propietario persistido."
         }
       },
       "services": [
         "src/modules/auth/services/login-lockout.service.ts",
-        "src/modules/auth/services/totp.service.ts"
+        "src/modules/auth/services/totp.service.ts",
+        "src/modules/auth/services/password-reset-token.service.ts"
       ],
       "guards": [
         "src/modules/auth/guards/jwt-auth.guard.ts",
@@ -191,10 +245,24 @@
           "interface": "src/modules/auth/repositories/email-verification-token.repository.ts",
           "implementation": "src/modules/auth/repositories/prisma-email-verification-token.repository.ts"
         },
+        "passwordRecovery": {
+          "interface": "src/modules/auth/repositories/password-recovery.repository.ts",
+          "implementation": "src/modules/auth/repositories/prisma-password-recovery.repository.ts"
+        },
         "verificationDocument": {
           "interface": "src/modules/auth/repositories/verification-document.repository.ts",
           "implementation": "src/modules/auth/repositories/prisma-verification-document.repository.ts"
         }
+      },
+      "privateDocumentDelivery": {
+        "middleware": "src/modules/auth/middleware/verification-document.middleware.ts",
+        "path": "/uploads/verification_documents",
+        "authentication": "Authorization Bearer exclusivamente; validación de sesión sin caché",
+        "publicStaticDirectories": [
+          "estacionamientos",
+          "croquis",
+          "payment_qr"
+        ]
       }
     },
     "usuarios": {
@@ -207,20 +275,91 @@
           "file": "src/modules/usuarios/controllers/usuarios.controller.ts",
           "prefix": "/usuarios",
           "endpoints": [
-            { "method": "GET", "path": "/", "action": "GetUsuariosAction", "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Listar usuarios (HOST bloqueado)" },
-            { "method": "GET", "path": "/:id", "action": "GetUsuarioAction", "summary": "Obtener usuario por ID (con validación de propiedad IDOR por rol)" },
-            { "method": "POST", "path": "/", "action": "CreateUsuarioAction", "dtoIn": "CreateUsuarioDto", "roles": ["PARKING_ADMIN", "SUPER_ADMIN"], "summary": "Crear usuario (HOST bloqueado para operadores)" },
-            { "method": "PATCH", "path": "/:id", "action": "UpdateUsuarioAction", "dtoIn": "UpdateUsuarioDto", "summary": "Actualizar usuario (con protección anti-IDOR y bloqueo de escalación de roleId/status)" },
-            { "method": "DELETE", "path": "/:id", "action": "DeleteUsuarioAction", "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Eliminar usuario (HOST bloqueado)" }
+            {
+              "method": "GET",
+              "path": "/",
+              "action": "GetUsuariosAction",
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Listar usuarios (HOST bloqueado)"
+            },
+            {
+              "method": "GET",
+              "path": "/:id",
+              "action": "GetUsuarioAction",
+              "summary": "Obtener usuario por ID (con validación de propiedad IDOR por rol)"
+            },
+            {
+              "method": "POST",
+              "path": "/",
+              "action": "CreateUsuarioAction",
+              "dtoIn": "CreateUsuarioDto",
+              "roles": [
+                "PARKING_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Crear usuario (HOST bloqueado para operadores)"
+            },
+            {
+              "method": "PATCH",
+              "path": "/:id",
+              "action": "UpdateUsuarioAction",
+              "dtoIn": "UpdateUsuarioDto",
+              "summary": "Actualizar usuario (con protección anti-IDOR y bloqueo de escalación de roleId/status)"
+            },
+            {
+              "method": "DELETE",
+              "path": "/:id",
+              "action": "DeleteUsuarioAction",
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Eliminar usuario (HOST bloqueado)"
+            }
           ]
         }
       ],
       "actions": {
-        "GetUsuariosAction": { "file": "src/modules/usuarios/actions/get-usuarios.action.ts", "dependsOn": ["UsuarioRepository"] },
-        "GetUsuarioAction": { "file": "src/modules/usuarios/actions/get-usuario.action.ts", "dependsOn": ["UsuarioRepository"] },
-        "CreateUsuarioAction": { "file": "src/modules/usuarios/actions/create-usuario.action.ts", "dtoIn": "src/modules/usuarios/dto/create-usuario.dto.ts", "dependsOn": ["UsuarioRepository", "RoleRepository", "MailerService", "EmailValidatorUtil"] },
-        "UpdateUsuarioAction": { "file": "src/modules/usuarios/actions/update-usuario.action.ts", "dtoIn": "src/modules/usuarios/dto/update-usuario.dto.ts", "dependsOn": ["UsuarioRepository"] },
-        "DeleteUsuarioAction": { "file": "src/modules/usuarios/actions/delete-usuario.action.ts", "dependsOn": ["UsuarioRepository"] }
+        "GetUsuariosAction": {
+          "file": "src/modules/usuarios/actions/get-usuarios.action.ts",
+          "dependsOn": [
+            "UsuarioRepository"
+          ]
+        },
+        "GetUsuarioAction": {
+          "file": "src/modules/usuarios/actions/get-usuario.action.ts",
+          "dependsOn": [
+            "UsuarioRepository"
+          ]
+        },
+        "CreateUsuarioAction": {
+          "file": "src/modules/usuarios/actions/create-usuario.action.ts",
+          "dtoIn": "src/modules/usuarios/dto/create-usuario.dto.ts",
+          "dependsOn": [
+            "UsuarioRepository",
+            "RoleRepository",
+            "MailerService",
+            "EmailValidatorUtil"
+          ]
+        },
+        "UpdateUsuarioAction": {
+          "file": "src/modules/usuarios/actions/update-usuario.action.ts",
+          "dtoIn": "src/modules/usuarios/dto/update-usuario.dto.ts",
+          "dependsOn": [
+            "UsuarioRepository"
+          ]
+        },
+        "DeleteUsuarioAction": {
+          "file": "src/modules/usuarios/actions/delete-usuario.action.ts",
+          "dependsOn": [
+            "UsuarioRepository"
+          ]
+        }
       },
       "repositories": {
         "interface": "src/modules/usuarios/repositories/usuario.repository.ts",
@@ -246,10 +385,46 @@
           "file": "src/modules/roles/controllers/roles.controller.ts",
           "prefix": "/roles",
           "endpoints": [
-            { "method": "GET", "path": "/", "action": "GetRolesAction", "roles": ["SUPER_ADMIN", "GENERAL_ADMIN", "PARKING_ADMIN"], "summary": "Listar todos los roles" },
-            { "method": "POST", "path": "/", "action": "CreateRoleAction", "dtoIn": "CreateRoleDto", "roles": ["SUPER_ADMIN"], "summary": "Crear un nuevo rol" },
-            { "method": "PATCH", "path": "/:id", "action": "UpdateRoleAction", "dtoIn": "UpdateRoleDto", "roles": ["SUPER_ADMIN"], "summary": "Actualizar rol" },
-            { "method": "DELETE", "path": "/:id", "action": "DeleteRoleAction", "roles": ["SUPER_ADMIN"], "summary": "Eliminar rol" }
+            {
+              "method": "GET",
+              "path": "/",
+              "action": "GetRolesAction",
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN",
+                "PARKING_ADMIN"
+              ],
+              "summary": "Listar todos los roles"
+            },
+            {
+              "method": "POST",
+              "path": "/",
+              "action": "CreateRoleAction",
+              "dtoIn": "CreateRoleDto",
+              "roles": [
+                "SUPER_ADMIN"
+              ],
+              "summary": "Crear un nuevo rol"
+            },
+            {
+              "method": "PATCH",
+              "path": "/:id",
+              "action": "UpdateRoleAction",
+              "dtoIn": "UpdateRoleDto",
+              "roles": [
+                "SUPER_ADMIN"
+              ],
+              "summary": "Actualizar rol"
+            },
+            {
+              "method": "DELETE",
+              "path": "/:id",
+              "action": "DeleteRoleAction",
+              "roles": [
+                "SUPER_ADMIN"
+              ],
+              "summary": "Eliminar rol"
+            }
           ]
         },
         {
@@ -257,16 +432,52 @@
           "file": "src/modules/roles/controllers/permissions.controller.ts",
           "prefix": "/permissions",
           "endpoints": [
-            { "method": "GET", "path": "/", "action": "GetPermissionAction", "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"], "summary": "Listar permisos disponibles" }
+            {
+              "method": "GET",
+              "path": "/",
+              "action": "GetPermissionAction",
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
+              "summary": "Listar permisos disponibles"
+            }
           ]
         }
       ],
       "actions": {
-        "GetRolesAction": { "file": "src/modules/roles/actions/get-roles.action.ts", "dependsOn": ["RoleRepository"] },
-        "CreateRoleAction": { "file": "src/modules/roles/actions/create-role.action.ts", "dtoIn": "src/modules/roles/dto/create-role.dto.ts", "dependsOn": ["RoleRepository"] },
-        "UpdateRoleAction": { "file": "src/modules/roles/actions/update-role.action.ts", "dtoIn": "src/modules/roles/dto/update-role.ts", "dependsOn": ["RoleRepository"] },
-        "DeleteRoleAction": { "file": "src/modules/roles/actions/delete-role.action.ts", "dependsOn": ["RoleRepository"] },
-        "GetPermissionAction": { "file": "src/modules/roles/actions/get-permission.action.ts", "dependsOn": ["PermissionRepository"] }
+        "GetRolesAction": {
+          "file": "src/modules/roles/actions/get-roles.action.ts",
+          "dependsOn": [
+            "RoleRepository"
+          ]
+        },
+        "CreateRoleAction": {
+          "file": "src/modules/roles/actions/create-role.action.ts",
+          "dtoIn": "src/modules/roles/dto/create-role.dto.ts",
+          "dependsOn": [
+            "RoleRepository"
+          ]
+        },
+        "UpdateRoleAction": {
+          "file": "src/modules/roles/actions/update-role.action.ts",
+          "dtoIn": "src/modules/roles/dto/update-role.ts",
+          "dependsOn": [
+            "RoleRepository"
+          ]
+        },
+        "DeleteRoleAction": {
+          "file": "src/modules/roles/actions/delete-role.action.ts",
+          "dependsOn": [
+            "RoleRepository"
+          ]
+        },
+        "GetPermissionAction": {
+          "file": "src/modules/roles/actions/get-permission.action.ts",
+          "dependsOn": [
+            "PermissionRepository"
+          ]
+        }
       },
       "repositories": {
         "role": {
@@ -296,7 +507,37 @@
           "file": "src/modules/reports/controllers/reports.controller.ts",
           "prefix": "/reports",
           "endpoints": [
-            { "method": "GET", "path": "/general", "action": "GetGeneralAnalyticsAction", "dtoOut": "GeneralAnalyticsResponseDto", "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"], "summary": "Obtener KPIs y analíticas del sistema" }
+            {
+              "method": "GET",
+              "path": "/general",
+              "action": "GetGeneralAnalyticsAction",
+              "dtoOut": "GeneralAnalyticsResponseDto",
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
+              "summary": "Obtener KPIs y analíticas del sistema"
+            },
+            {
+              "method": "GET",
+              "path": "/operators",
+              "action": "GetOperatorReportAction",
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ]
+            },
+            {
+              "method": "GET",
+              "path": "/operators/:id",
+              "action": "GetOperatorReportAction",
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ]
+            }
           ]
         }
       ],
@@ -304,9 +545,36 @@
         "GetGeneralAnalyticsAction": {
           "file": "src/modules/reports/actions/get-general-analytics.action.ts",
           "dtoOut": "src/modules/reports/dto/general-analytics-response.dto.ts",
-          "dependsOn": ["PrismaService"]
+          "dependsOn": [
+            "AnalyticsRepository",
+            "GeneralAnalyticsMapper"
+          ]
+        },
+        "GetOperatorReportAction": {
+          "file": "src/modules/reports/actions/get-operator-report.action.ts",
+          "dependsOn": [
+            "OperatorReportRepository"
+          ]
         }
-      }
+      },
+      "repositories": {
+        "analytics": {
+          "interface": "src/modules/reports/repositories/analytics.repository.ts",
+          "implementation": "src/modules/reports/repositories/prisma-analytics.repository.ts"
+        },
+        "operatorReport": {
+          "interface": "src/modules/reports/repositories/operator-report.repository.ts",
+          "implementation": "src/modules/reports/repositories/prisma-operator-report.repository.ts"
+        }
+      },
+      "mappers": [
+        "src/modules/reports/mappers/general-analytics.mapper.ts"
+      ],
+      "dto": [
+        "src/modules/reports/dto/general-analytics-query.dto.ts",
+        "src/modules/reports/dto/general-analytics-response.dto.ts",
+        "src/modules/reports/dto/operator-report.dto.ts"
+      ]
     },
     "configuracion": {
       "path": "src/modules/configuracion",
@@ -332,8 +600,14 @@
               "action": "CreateTerminoCondicionAction",
               "dtoIn": "CreateTerminoCondicionDto",
               "dtoOut": "TerminoCondicionResponseDto",
-              "guards": ["JwtAuthGuard", "RolesGuard"],
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "guards": [
+                "JwtAuthGuard",
+                "RolesGuard"
+              ],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Crear un nuevo término y condición"
             },
             {
@@ -342,8 +616,14 @@
               "action": "UpdateTerminoCondicionAction",
               "dtoIn": "UpdateTerminoCondicionDto",
               "dtoOut": "TerminoCondicionResponseDto",
-              "guards": ["JwtAuthGuard", "RolesGuard"],
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "guards": [
+                "JwtAuthGuard",
+                "RolesGuard"
+              ],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Actualizar un término y condición existente"
             },
             {
@@ -351,8 +631,14 @@
               "path": "/terminos-condiciones/:id",
               "action": "DeleteTerminoCondicionAction",
               "dtoOut": "TerminoCondicionResponseDto",
-              "guards": ["JwtAuthGuard", "RolesGuard"],
-              "roles": ["SUPER_ADMIN", "GENERAL_ADMIN"],
+              "guards": [
+                "JwtAuthGuard",
+                "RolesGuard"
+              ],
+              "roles": [
+                "SUPER_ADMIN",
+                "GENERAL_ADMIN"
+              ],
               "summary": "Eliminar un término y condición"
             }
           ]
@@ -362,24 +648,32 @@
         "GetTerminosCondicionesAction": {
           "file": "src/modules/configuracion/actions/get-terminos-condiciones.action.ts",
           "dtoOut": "src/modules/configuracion/dto/termino-condicion-response.dto.ts",
-          "dependsOn": ["TerminosCondicionesRepository"]
+          "dependsOn": [
+            "TerminosCondicionesRepository"
+          ]
         },
         "CreateTerminoCondicionAction": {
           "file": "src/modules/configuracion/actions/create-termino-condicion.action.ts",
           "dtoIn": "src/modules/configuracion/dto/create-termino-condicion.dto.ts",
           "dtoOut": "src/modules/configuracion/dto/termino-condicion-response.dto.ts",
-          "dependsOn": ["TerminosCondicionesRepository"]
+          "dependsOn": [
+            "TerminosCondicionesRepository"
+          ]
         },
         "UpdateTerminoCondicionAction": {
           "file": "src/modules/configuracion/actions/update-termino-condicion.action.ts",
           "dtoIn": "src/modules/configuracion/dto/update-termino-condicion.dto.ts",
           "dtoOut": "src/modules/configuracion/dto/termino-condicion-response.dto.ts",
-          "dependsOn": ["TerminosCondicionesRepository"]
+          "dependsOn": [
+            "TerminosCondicionesRepository"
+          ]
         },
         "DeleteTerminoCondicionAction": {
           "file": "src/modules/configuracion/actions/delete-termino-condicion.action.ts",
           "dtoOut": "src/modules/configuracion/dto/termino-condicion-response.dto.ts",
-          "dependsOn": ["TerminosCondicionesRepository"]
+          "dependsOn": [
+            "TerminosCondicionesRepository"
+          ]
         }
       },
       "repositories": {
@@ -403,12 +697,81 @@
           "file": "src/modules/tenants/controllers/tenants.controller.ts",
           "prefix": "/tenants",
           "endpoints": [
-            { "method": "POST", "path": "/", "action": "CreateTenantAction", "dtoIn": "CreateTenantDto", "dtoOut": "TenantResponseDto", "roles": ["PARKING_ADMIN", "HOST"], "summary": "Registrar nueva empresa / tenant (máximo 1 para HOST)" },
-            { "method": "GET", "path": "/", "action": "GetTenantsAction", "dtoOut": "TenantResponseDto[]", "roles": ["PARKING_ADMIN", "HOST", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Listar empresas / tenants según rol" },
-            { "method": "GET", "path": "/:id", "action": "GetTenantByIdAction", "dtoOut": "TenantResponseDto", "roles": ["PARKING_ADMIN", "HOST", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Obtener detalle de empresa por ID" },
-            { "method": "PATCH", "path": "/:id", "action": "UpdateTenantAction", "dtoIn": "UpdateTenantDto", "dtoOut": "TenantResponseDto", "roles": ["PARKING_ADMIN", "HOST", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Editar datos de empresa" },
-            { "method": "PATCH", "path": "/:id/baja", "action": "DarDeBajaTenantAction", "dtoOut": "TenantResponseDto", "roles": ["PARKING_ADMIN", "HOST", "GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Dar de baja o reactivar empresa" },
-            { "method": "DELETE", "path": "/:id", "action": "DeleteTenantAction", "roles": ["GENERAL_ADMIN", "SUPER_ADMIN"], "summary": "Eliminar empresa del sistema" }
+            {
+              "method": "POST",
+              "path": "/",
+              "action": "CreateTenantAction",
+              "dtoIn": "CreateTenantDto",
+              "dtoOut": "TenantResponseDto",
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
+              "summary": "Registrar nueva empresa / tenant (máximo 1 para HOST)"
+            },
+            {
+              "method": "GET",
+              "path": "/",
+              "action": "GetTenantsAction",
+              "dtoOut": "TenantResponseDto[]",
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Listar empresas / tenants según rol"
+            },
+            {
+              "method": "GET",
+              "path": "/:id",
+              "action": "GetTenantByIdAction",
+              "dtoOut": "TenantResponseDto",
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Obtener detalle de empresa por ID"
+            },
+            {
+              "method": "PATCH",
+              "path": "/:id",
+              "action": "UpdateTenantAction",
+              "dtoIn": "UpdateTenantDto",
+              "dtoOut": "TenantResponseDto",
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Editar datos de empresa"
+            },
+            {
+              "method": "PATCH",
+              "path": "/:id/baja",
+              "action": "DarDeBajaTenantAction",
+              "dtoOut": "TenantResponseDto",
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Dar de baja o reactivar empresa"
+            },
+            {
+              "method": "DELETE",
+              "path": "/:id",
+              "action": "DeleteTenantAction",
+              "roles": [
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "summary": "Eliminar empresa del sistema"
+            }
           ]
         }
       ],
@@ -417,32 +780,45 @@
           "file": "src/modules/tenants/actions/create-tenant.action.ts",
           "dtoIn": "src/modules/tenants/dto/create-tenant.dto.ts",
           "dtoOut": "src/modules/tenants/dto/tenant-response.dto.ts",
-          "dependsOn": ["TenantRepository", "MailerService"]
+          "dependsOn": [
+            "TenantRepository",
+            "MailerService"
+          ]
         },
         "GetTenantsAction": {
           "file": "src/modules/tenants/actions/get-tenants.action.ts",
           "dtoOut": "src/modules/tenants/dto/tenant-response.dto.ts",
-          "dependsOn": ["TenantRepository"]
+          "dependsOn": [
+            "TenantRepository"
+          ]
         },
         "GetTenantByIdAction": {
           "file": "src/modules/tenants/actions/get-tenant-by-id.action.ts",
           "dtoOut": "src/modules/tenants/dto/tenant-response.dto.ts",
-          "dependsOn": ["TenantRepository"]
+          "dependsOn": [
+            "TenantRepository"
+          ]
         },
         "UpdateTenantAction": {
           "file": "src/modules/tenants/actions/update-tenant.action.ts",
           "dtoIn": "src/modules/tenants/dto/update-tenant.dto.ts",
           "dtoOut": "src/modules/tenants/dto/tenant-response.dto.ts",
-          "dependsOn": ["TenantRepository"]
+          "dependsOn": [
+            "TenantRepository"
+          ]
         },
         "DarDeBajaTenantAction": {
           "file": "src/modules/tenants/actions/dar-de-baja-tenant.action.ts",
           "dtoOut": "src/modules/tenants/dto/tenant-response.dto.ts",
-          "dependsOn": ["TenantRepository"]
+          "dependsOn": [
+            "TenantRepository"
+          ]
         },
         "DeleteTenantAction": {
           "file": "src/modules/tenants/actions/delete-tenant.action.ts",
-          "dependsOn": ["TenantRepository"]
+          "dependsOn": [
+            "TenantRepository"
+          ]
         }
       },
       "repositories": {
@@ -467,7 +843,20 @@
         "prisma/schema.prisma:Horario"
       ],
       "controllers": [
-        {"name":"PublicEstacionamientosController","file":"src/modules/estacionamientos/controllers/public-estacionamientos.controller.ts","prefix":"/public/estacionamientos","endpoints":[{"method":"GET","path":"/","action":"ListarCatalogoPublicoAction","dtoOut":"CatalogoPublicoResponseDto","summary":"Catalogo publico limitado a campos permitidos, sin sesion"}]},
+        {
+          "name": "PublicEstacionamientosController",
+          "file": "src/modules/estacionamientos/controllers/public-estacionamientos.controller.ts",
+          "prefix": "/public/estacionamientos",
+          "endpoints": [
+            {
+              "method": "GET",
+              "path": "/",
+              "action": "ListarCatalogoPublicoAction",
+              "dtoOut": "CatalogoPublicoResponseDto",
+              "summary": "Catalogo publico limitado a campos permitidos, sin sesion"
+            }
+          ]
+        },
         {
           "name": "EstacionamientosController",
           "file": "src/modules/estacionamientos/controllers/estacionamientos.controller.ts",
@@ -501,7 +890,10 @@
               "path": "/me/fotos",
               "action": "SubirFotosAction",
               "dtoOut": "FotoResponseDto[]",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Subir nuevas fotografías a la galería del estacionamiento"
             },
             {
@@ -509,7 +901,10 @@
               "path": "/me/fotos/:fotoId",
               "action": "EliminarFotoAction",
               "dtoOut": "FotoResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar permanentemente una fotografía de la galería del estacionamiento"
             },
             {
@@ -517,7 +912,10 @@
               "path": "/:id",
               "action": "EliminarEstacionamientoRechazadoAction",
               "dtoOut": "EliminarEstacionamientoRechazadoResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar solicitud de estacionamiento en estado RECHAZADO para permitir un nuevo registro"
             },
             {
@@ -598,7 +996,10 @@
               "action": "CrearServicioExtraAction",
               "dtoIn": "CreateServicioExtraDto",
               "dtoOut": "ServicioExtraResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Registrar un nuevo servicio extra para el estacionamiento del tenant"
             },
             {
@@ -606,7 +1007,10 @@
               "path": "/me/servicios",
               "action": "GetMisServiciosExtrasAction",
               "dtoOut": "ServicioExtraResponseDto[]",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Listar todos los servicios extras de mi estacionamiento"
             },
             {
@@ -623,7 +1027,10 @@
               "action": "ActualizarServicioExtraAction",
               "dtoIn": "UpdateServicioExtraDto",
               "dtoOut": "ServicioExtraResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Actualizar datos y disponibilidad de un servicio extra existente"
             },
             {
@@ -631,7 +1038,10 @@
               "path": "/me/servicios/:id",
               "action": "EliminarServicioExtraAction",
               "dtoOut": "ServicioExtraResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar permanentemente un servicio extra"
             }
           ]
@@ -647,7 +1057,10 @@
               "action": "CrearTarifaAction",
               "dtoIn": "CreateTarifaDto",
               "dtoOut": "TarifaResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Registrar una nueva tarifa para el estacionamiento del tenant"
             },
             {
@@ -655,7 +1068,10 @@
               "path": "/me/tarifas",
               "action": "GetMisTarifasAction",
               "dtoOut": "TarifaResponseDto[]",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Listar todas las tarifas de mi estacionamiento"
             },
             {
@@ -672,7 +1088,10 @@
               "action": "ActualizarTarifaAction",
               "dtoIn": "UpdateTarifaDto",
               "dtoOut": "TarifaResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Actualizar una tarifa existente"
             },
             {
@@ -680,7 +1099,10 @@
               "path": "/me/tarifas/:id",
               "action": "EliminarTarifaAction",
               "dtoOut": "TarifaResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar permanentemente una tarifa"
             }
           ]
@@ -696,7 +1118,10 @@
               "action": "CrearNivelAction",
               "dtoIn": "CreateNivelDto",
               "dtoOut": "NivelResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Registrar un nuevo nivel / piso en el estacionamiento"
             },
             {
@@ -704,7 +1129,10 @@
               "path": "/me/niveles",
               "action": "GetMisNivelesAction",
               "dtoOut": "NivelResponseDto[]",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Listar todos los niveles de mi estacionamiento"
             },
             {
@@ -712,7 +1140,10 @@
               "path": "/me/niveles/:id",
               "action": "EliminarNivelAction",
               "dtoOut": "NivelResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar un nivel del estacionamiento"
             }
           ]
@@ -728,7 +1159,10 @@
               "action": "CrearEspacioAction",
               "dtoIn": "CreateEspacioDto",
               "dtoOut": "EspacioResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Registrar un nuevo espacio / box de estacionamiento"
             },
             {
@@ -736,7 +1170,10 @@
               "path": "/me/espacios",
               "action": "GetMisEspaciosAction",
               "dtoOut": "EspacioResponseDto[]",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Listar espacios de mi estacionamiento con filtro opcional por nivel"
             },
             {
@@ -745,7 +1182,10 @@
               "action": "ActualizarEspacioAction",
               "dtoIn": "UpdateEspacioDto",
               "dtoOut": "EspacioResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Actualizar un espacio existente"
             },
             {
@@ -753,7 +1193,10 @@
               "path": "/me/espacios/:id",
               "action": "EliminarEspacioAction",
               "dtoOut": "EspacioResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Eliminar permanentemente un espacio"
             }
           ]
@@ -768,7 +1211,9 @@
               "path": "/:estacionamientoId/niveles/:nivelId/croquis",
               "action": "GetCroquisPublicoByNivelAction",
               "dtoOut": "CroquisResponseDto",
-              "roles": ["AUTHENTICATED"],
+              "roles": [
+                "AUTHENTICATED"
+              ],
               "summary": "Consultar el croquis arquitectónico de un nivel de estacionamiento"
             },
             {
@@ -776,7 +1221,10 @@
               "path": "/me/niveles/:nivelId/croquis",
               "action": "GetCroquisByNivelAction",
               "dtoOut": "CroquisResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Consultar el croquis / plano de un nivel específico"
             },
             {
@@ -785,7 +1233,10 @@
               "action": "GuardarCroquisAction",
               "dtoIn": "GuardarCroquisDto",
               "dtoOut": "CroquisResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Guardar o actualizar el croquis de un nivel"
             },
             {
@@ -793,7 +1244,10 @@
               "path": "/me/niveles/:nivelId/croquis/fondo-imagen",
               "action": "SubirFondoCroquisAction",
               "dtoOut": "CroquisResponseDto",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Subir imagen o plano arquitectónico de fondo para el croquis"
             }
           ]
@@ -808,7 +1262,11 @@
               "path": "/:id/operadores",
               "action": "GetOperadoresEstacionamientoAction",
               "dtoOut": "OperadorEstacionamientoResponseDto[]",
-              "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"],
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
               "summary": "Listar operadores asignados a un estacionamiento (bloqueado para HOST y parqueos C2C)"
             },
             {
@@ -816,7 +1274,11 @@
               "path": "/:id/operadores-disponibles",
               "action": "GetOperadoresDisponiblesAction",
               "dtoOut": "OperadorEstacionamientoResponseDto[]",
-              "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"],
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
               "summary": "Listar operadores disponibles para asignación (bloqueado para HOST y parqueos C2C)"
             },
             {
@@ -825,23 +1287,58 @@
               "action": "AsignarOperadoresAction",
               "dtoIn": "AsignarOperadoresDto",
               "dtoOut": "OperadorEstacionamientoResponseDto[]",
-              "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"],
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
               "summary": "Asignar uno o más operadores al estacionamiento (bloqueado para HOST y parqueos C2C)"
             },
             {
               "method": "DELETE",
               "path": "/:id/operadores/:usuarioId",
               "action": "DesasignarOperadorAction",
-              "roles": ["PARKING_ADMIN", "GENERAL_ADMIN", "SUPER_ADMIN"],
+              "roles": [
+                "PARKING_ADMIN",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
               "summary": "Desasignar un operador del estacionamiento (bloqueado para HOST y parqueos C2C)"
             }
           ]
         },
-        {"name":"OperadorEstacionamientoController","file":"src/modules/estacionamientos/controllers/operador-estacionamiento.controller.ts","prefix":"/estacionamientos/operador","endpoints":[{"method":"GET","path":"/asignado","action":"GetEstacionamientoAsignadoAction","roles":["PARKING_OPERATOR"],"summary":"Parqueo asignado al operador autenticado, sin datos privados del propietario"}]}
+        {
+          "name": "OperadorEstacionamientoController",
+          "file": "src/modules/estacionamientos/controllers/operador-estacionamiento.controller.ts",
+          "prefix": "/estacionamientos/operador",
+          "endpoints": [
+            {
+              "method": "GET",
+              "path": "/asignado",
+              "action": "GetEstacionamientoAsignadoAction",
+              "roles": [
+                "PARKING_OPERATOR"
+              ],
+              "summary": "Parqueo asignado al operador autenticado, sin datos privados del propietario"
+            }
+          ]
+        }
       ],
       "actions": {
-        "ListarCatalogoPublicoAction": {"file":"src/modules/estacionamientos/actions/listar-catalogo-publico.action.ts","dtoOut":"src/modules/estacionamientos/dto/catalogo-publico-response.dto.ts","dependsOn":["EstacionamientoRepository","CatalogoPublicoMapper"]},
-        "GetEstacionamientoAsignadoAction": {"file":"src/modules/estacionamientos/actions/get-estacionamiento-asignado.action.ts","dependsOn":["EstacionamientoRepository"]},
+        "ListarCatalogoPublicoAction": {
+          "file": "src/modules/estacionamientos/actions/listar-catalogo-publico.action.ts",
+          "dtoOut": "src/modules/estacionamientos/dto/catalogo-publico-response.dto.ts",
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "CatalogoPublicoMapper"
+          ]
+        },
+        "GetEstacionamientoAsignadoAction": {
+          "file": "src/modules/estacionamientos/actions/get-estacionamiento-asignado.action.ts",
+          "dependsOn": [
+            "EstacionamientoRepository"
+          ]
+        },
         "RegistrarEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/registrar-estacionamiento.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/registrar-estacionamiento.dto.ts",
@@ -855,198 +1352,319 @@
         "GetMiEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/get-mi-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "ActualizarHorariosAction": {
           "file": "src/modules/estacionamientos/actions/actualizar-horarios.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/actualizar-horarios.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetTenantHorariosAction": {
           "file": "src/modules/estacionamientos/actions/get-tenant-horarios.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "ActualizarTenantHorariosAction": {
           "file": "src/modules/estacionamientos/actions/actualizar-tenant-horarios.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/actualizar-horarios.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "ListarSolicitudesAction": {
           "file": "src/modules/estacionamientos/actions/listar-solicitudes.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository"
+          ]
         },
         "AprobarEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/aprobar-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository"
+          ]
         },
         "RechazarEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/rechazar-estacionamiento.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/rechazar-estacionamiento.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "MailerService"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "MailerService"
+          ]
         },
         "EliminarEstacionamientoRechazadoAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-estacionamiento-rechazado.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/eliminar-estacionamiento-rechazado-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "InhabilitarEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/inhabilitar-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository"
+          ]
         },
         "CrearServicioExtraAction": {
           "file": "src/modules/estacionamientos/actions/crear-servicio-extra.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/create-servicio-extra.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/servicio-extra-response.dto.ts",
-          "dependsOn": ["ServicioExtraRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "ServicioExtraRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetMisServiciosExtrasAction": {
           "file": "src/modules/estacionamientos/actions/get-mis-servicios-extras.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/servicio-extra-response.dto.ts",
-          "dependsOn": ["ServicioExtraRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "ServicioExtraRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetServiciosExtrasByEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/get-servicios-extras-by-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/servicio-extra-response.dto.ts",
-          "dependsOn": ["ServicioExtraRepository"]
+          "dependsOn": [
+            "ServicioExtraRepository"
+          ]
         },
         "ActualizarServicioExtraAction": {
           "file": "src/modules/estacionamientos/actions/actualizar-servicio-extra.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/update-servicio-extra.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/servicio-extra-response.dto.ts",
-          "dependsOn": ["ServicioExtraRepository", "TenantRepository"]
+          "dependsOn": [
+            "ServicioExtraRepository",
+            "TenantRepository"
+          ]
         },
         "EliminarServicioExtraAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-servicio-extra.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/servicio-extra-response.dto.ts",
-          "dependsOn": ["ServicioExtraRepository", "TenantRepository"]
+          "dependsOn": [
+            "ServicioExtraRepository",
+            "TenantRepository"
+          ]
         },
         "SubirFotosAction": {
           "file": "src/modules/estacionamientos/actions/subir-fotos.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts:FotoResponseDto[]",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "EliminarFotoAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-foto.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/estacionamiento-response.dto.ts:FotoResponseDto",
-          "dependsOn": ["EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "CrearTarifaAction": {
           "file": "src/modules/estacionamientos/actions/crear-tarifa.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/create-tarifa.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/tarifa-response.dto.ts",
-          "dependsOn": ["TarifaRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "TarifaRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetMisTarifasAction": {
           "file": "src/modules/estacionamientos/actions/get-mis-tarifas.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/tarifa-response.dto.ts",
-          "dependsOn": ["TarifaRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "TarifaRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetTarifasByEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/get-tarifas-by-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/tarifa-response.dto.ts",
-          "dependsOn": ["TarifaRepository"]
+          "dependsOn": [
+            "TarifaRepository"
+          ]
         },
         "ActualizarTarifaAction": {
           "file": "src/modules/estacionamientos/actions/actualizar-tarifa.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/update-tarifa.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/tarifa-response.dto.ts",
-          "dependsOn": ["TarifaRepository", "TenantRepository"]
+          "dependsOn": [
+            "TarifaRepository",
+            "TenantRepository"
+          ]
         },
         "EliminarTarifaAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-tarifa.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/tarifa-response.dto.ts",
-          "dependsOn": ["TarifaRepository", "TenantRepository"]
+          "dependsOn": [
+            "TarifaRepository",
+            "TenantRepository"
+          ]
         },
         "CrearNivelAction": {
           "file": "src/modules/estacionamientos/actions/crear-nivel.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/create-nivel.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/nivel-response.dto.ts",
-          "dependsOn": ["NivelRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "NivelRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "GetMisNivelesAction": {
           "file": "src/modules/estacionamientos/actions/get-mis-niveles.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/nivel-response.dto.ts",
-          "dependsOn": ["NivelRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "NivelRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "EliminarNivelAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-nivel.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/nivel-response.dto.ts",
-          "dependsOn": ["NivelRepository", "TenantRepository"]
+          "dependsOn": [
+            "NivelRepository",
+            "TenantRepository"
+          ]
         },
         "CrearEspacioAction": {
           "file": "src/modules/estacionamientos/actions/crear-espacio.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/create-espacio.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/espacio-response.dto.ts",
-          "dependsOn": ["EspacioRepository", "NivelRepository", "TenantRepository", "EspaciosRealtimeService"]
+          "dependsOn": [
+            "EspacioRepository",
+            "NivelRepository",
+            "TenantRepository",
+            "EspaciosRealtimeService"
+          ]
         },
         "GetMisEspaciosAction": {
           "file": "src/modules/estacionamientos/actions/get-mis-espacios.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/espacio-response.dto.ts",
-          "dependsOn": ["EspacioRepository", "NivelRepository", "EstacionamientoRepository", "TenantRepository"]
+          "dependsOn": [
+            "EspacioRepository",
+            "NivelRepository",
+            "EstacionamientoRepository",
+            "TenantRepository"
+          ]
         },
         "ActualizarEspacioAction": {
           "file": "src/modules/estacionamientos/actions/actualizar-espacio.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/update-espacio.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/espacio-response.dto.ts",
-          "dependsOn": ["EspacioRepository", "NivelRepository", "TenantRepository", "EspaciosRealtimeService"]
+          "dependsOn": [
+            "EspacioRepository",
+            "NivelRepository",
+            "TenantRepository",
+            "EspaciosRealtimeService"
+          ]
         },
         "EliminarEspacioAction": {
           "file": "src/modules/estacionamientos/actions/eliminar-espacio.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/espacio-response.dto.ts",
-          "dependsOn": ["EspacioRepository", "TenantRepository", "EspaciosRealtimeService"]
+          "dependsOn": [
+            "EspacioRepository",
+            "TenantRepository",
+            "EspaciosRealtimeService"
+          ]
         },
         "GetCroquisByNivelAction": {
           "file": "src/modules/estacionamientos/actions/get-croquis-by-nivel.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/croquis-response.dto.ts",
-          "dependsOn": ["CroquisRepository", "NivelRepository", "TenantRepository"]
+          "dependsOn": [
+            "CroquisRepository",
+            "NivelRepository",
+            "TenantRepository"
+          ]
         },
         "GetCroquisPublicoByNivelAction": {
           "file": "src/modules/estacionamientos/actions/get-croquis-publico-by-nivel.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/croquis-response.dto.ts",
-          "dependsOn": ["CroquisRepository", "NivelRepository"]
+          "dependsOn": [
+            "CroquisRepository",
+            "NivelRepository"
+          ]
         },
         "GuardarCroquisAction": {
           "file": "src/modules/estacionamientos/actions/guardar-croquis.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/guardar-croquis.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/croquis-response.dto.ts",
-          "dependsOn": ["CroquisRepository", "NivelRepository", "TenantRepository"]
+          "dependsOn": [
+            "CroquisRepository",
+            "NivelRepository",
+            "TenantRepository"
+          ]
         },
         "SubirFondoCroquisAction": {
           "file": "src/modules/estacionamientos/actions/subir-fondo-croquis.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/croquis-response.dto.ts",
-          "dependsOn": ["CroquisRepository", "NivelRepository", "TenantRepository"]
+          "dependsOn": [
+            "CroquisRepository",
+            "NivelRepository",
+            "TenantRepository"
+          ]
         },
         "GetOperadoresEstacionamientoAction": {
           "file": "src/modules/estacionamientos/actions/get-operadores-estacionamiento.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/operador-estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "EstacionamientoOperadorRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "EstacionamientoOperadorRepository"
+          ]
         },
         "GetOperadoresDisponiblesAction": {
           "file": "src/modules/estacionamientos/actions/get-operadores-disponibles.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/operador-estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "EstacionamientoOperadorRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "EstacionamientoOperadorRepository"
+          ]
         },
         "AsignarOperadoresAction": {
           "file": "src/modules/estacionamientos/actions/asignar-operadores.action.ts",
           "dtoIn": "src/modules/estacionamientos/dto/asignar-operadores.dto.ts",
           "dtoOut": "src/modules/estacionamientos/dto/operador-estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository", "EstacionamientoOperadorRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "EstacionamientoOperadorRepository"
+          ]
         },
         "DesasignarOperadorAction": {
           "file": "src/modules/estacionamientos/actions/desasignar-operador.action.ts",
-          "dependsOn": ["EstacionamientoRepository", "EstacionamientoOperadorRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository",
+            "EstacionamientoOperadorRepository"
+          ]
         },
         "ListarEstacionamientosCatalogoAction": {
           "file": "src/modules/estacionamientos/actions/listar-estacionamientos-catalogo.action.ts",
           "dtoOut": "src/modules/estacionamientos/dto/catalogo-estacionamiento-response.dto.ts",
-          "dependsOn": ["EstacionamientoRepository"]
+          "dependsOn": [
+            "EstacionamientoRepository"
+          ]
         }
       },
       "repositories": {
@@ -1121,14 +1739,44 @@
         "src/modules/estacionamientos/dto/croquis-response.dto.ts",
         "src/modules/estacionamientos/dto/asignar-operadores.dto.ts",
         "src/modules/estacionamientos/dto/operador-estacionamiento-response.dto.ts"
-      ]
+      ],
+      "imageUploads": {
+        "service": "src/modules/estacionamientos/services/image-upload.service.ts",
+        "consumers": [
+          "RegistrarEstacionamientoAction",
+          "SubirFotosAction",
+          "SubirFondoCroquisAction"
+        ],
+        "formats": [
+          "PNG",
+          "JPEG",
+          "WebP"
+        ],
+        "photoMaxBytes": 5242880,
+        "backgroundMaxBytes": 15728640,
+        "maxFiles": 10,
+        "validation": "Extension, MIME, firma, decodificación completa y recodificación con Sharp; resolución limitada; sin SVG."
+      }
     },
     "calificaciones": {
       "path": "src/modules/calificaciones",
       "moduleFile": "src/modules/calificaciones/calificaciones.module.ts",
       "description": "Módulo de calificaciones y reseñas de estacionamientos con control de acceso por roles (DRIVER califica, PARKING_ADMIN y HOST consultan las suyas)",
       "controllers": [
-        {"name":"PublicCalificacionesController","file":"src/modules/calificaciones/controllers/public-calificaciones.controller.ts","prefix":"/public/estacionamientos","endpoints":[{"method":"GET","path":"/:id/calificaciones","action":"GetCalificacionesPublicasAction","dtoOut":"CalificacionesPublicasResponseDto","summary":"Reseñas públicas de parqueos aprobados con campos limitados"}]},
+        {
+          "name": "PublicCalificacionesController",
+          "file": "src/modules/calificaciones/controllers/public-calificaciones.controller.ts",
+          "prefix": "/public/estacionamientos",
+          "endpoints": [
+            {
+              "method": "GET",
+              "path": "/:id/calificaciones",
+              "action": "GetCalificacionesPublicasAction",
+              "dtoOut": "CalificacionesPublicasResponseDto",
+              "summary": "Reseñas públicas de parqueos aprobados con campos limitados"
+            }
+          ]
+        },
         {
           "name": "CalificacionesController",
           "file": "src/modules/calificaciones/controllers/calificaciones.controller.ts",
@@ -1138,55 +1786,87 @@
               "method": "POST",
               "path": "/",
               "action": "CrearCalificacionAction",
-              "roles": ["DRIVER"],
+              "roles": [
+                "DRIVER"
+              ],
               "summary": "Registrar una calificación y comentario sobre un estacionamiento"
             },
             {
               "method": "GET",
               "path": "/tenant",
               "action": "GetCalificacionesTenantAction",
-              "roles": ["PARKING_ADMIN", "HOST"],
+              "roles": [
+                "PARKING_ADMIN",
+                "HOST"
+              ],
               "summary": "Consultar calificaciones de los estacionamientos del tenant autenticado"
             },
             {
               "method": "GET",
               "path": "/mis-resenas",
               "action": "GetMisCalificacionesAction",
-              "roles": ["DRIVER"],
+              "roles": [
+                "DRIVER"
+              ],
               "summary": "Consultar el historial de calificaciones emitidas por el conductor"
             },
             {
               "method": "GET",
               "path": "/estacionamiento/:estacionamientoId",
               "action": "GetCalificacionesByEstacionamientoAction",
-              "roles": ["DRIVER", "PARKING_ADMIN", "HOST", "GENERAL_ADMIN", "SUPER_ADMIN"],
+              "roles": [
+                "DRIVER",
+                "PARKING_ADMIN",
+                "HOST",
+                "GENERAL_ADMIN",
+                "SUPER_ADMIN"
+              ],
               "summary": "Consultar calificaciones y resumen estadístico de un estacionamiento"
             }
           ]
         }
       ],
       "actions": {
-        "GetCalificacionesPublicasAction": {"file":"src/modules/calificaciones/actions/get-calificaciones-publicas.action.ts","dtoOut":"src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts","dependsOn":["CalificacionRepository","EstacionamientoRepository","CalificacionPublicaMapper"]},
+        "GetCalificacionesPublicasAction": {
+          "file": "src/modules/calificaciones/actions/get-calificaciones-publicas.action.ts",
+          "dtoOut": "src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts",
+          "dependsOn": [
+            "CalificacionRepository",
+            "EstacionamientoRepository",
+            "CalificacionPublicaMapper"
+          ]
+        },
         "CrearCalificacionAction": {
           "file": "src/modules/calificaciones/actions/crear-calificacion.action.ts",
           "dtoIn": "src/modules/calificaciones/dto/crear-calificacion.dto.ts",
           "dtoOut": "src/modules/calificaciones/dto/calificacion-response.dto.ts",
-          "dependsOn": ["CalificacionRepository", "EstacionamientoRepository"]
+          "dependsOn": [
+            "CalificacionRepository",
+            "EstacionamientoRepository"
+          ]
         },
         "GetCalificacionesTenantAction": {
           "file": "src/modules/calificaciones/actions/get-calificaciones-tenant.action.ts",
           "dtoOut": "src/modules/calificaciones/dto/calificacion-response.dto.ts",
-          "dependsOn": ["CalificacionRepository", "TenantRepository"]
+          "dependsOn": [
+            "CalificacionRepository",
+            "TenantRepository"
+          ]
         },
         "GetCalificacionesByEstacionamientoAction": {
           "file": "src/modules/calificaciones/actions/get-calificaciones-by-estacionamiento.action.ts",
           "dtoOut": "src/modules/calificaciones/dto/estacionamiento-calificaciones-summary-response.dto.ts",
-          "dependsOn": ["CalificacionRepository", "EstacionamientoRepository"]
+          "dependsOn": [
+            "CalificacionRepository",
+            "EstacionamientoRepository"
+          ]
         },
         "GetMisCalificacionesAction": {
           "file": "src/modules/calificaciones/actions/get-mis-calificaciones.action.ts",
           "dtoOut": "src/modules/calificaciones/dto/calificacion-response.dto.ts",
-          "dependsOn": ["CalificacionRepository"]
+          "dependsOn": [
+            "CalificacionRepository"
+          ]
         }
       },
       "repositories": {
@@ -1195,10 +1875,12 @@
           "implementation": "src/modules/calificaciones/repositories/prisma-calificacion.repository.ts"
         }
       },
-      "mappers": ["src/modules/calificaciones/mappers/calificacion-publica.mapper.ts",
+      "mappers": [
+        "src/modules/calificaciones/mappers/calificacion-publica.mapper.ts",
         "src/modules/calificaciones/mappers/calificacion.mapper.ts"
       ],
-      "dto": ["src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts",
+      "dto": [
+        "src/modules/calificaciones/dto/calificaciones-publicas-response.dto.ts",
         "src/modules/calificaciones/dto/crear-calificacion.dto.ts",
         "src/modules/calificaciones/dto/calificacion-response.dto.ts",
         "src/modules/calificaciones/dto/estacionamiento-calificaciones-summary-response.dto.ts"
@@ -1213,25 +1895,33 @@
           "method": "POST",
           "path": "/vehiculos",
           "action": "CrearVehiculoAction",
-          "roles": ["DRIVER"]
+          "roles": [
+            "DRIVER"
+          ]
         },
         {
           "method": "GET",
           "path": "/vehiculos/mis-vehiculos",
           "action": "GetMisVehiculosAction",
-          "roles": ["DRIVER"]
+          "roles": [
+            "DRIVER"
+          ]
         },
         {
           "method": "PATCH",
           "path": "/vehiculos/:id/predeterminado",
           "action": "SetVehiculoPredeterminadoAction",
-          "roles": ["DRIVER"]
+          "roles": [
+            "DRIVER"
+          ]
         },
         {
           "method": "DELETE",
           "path": "/vehiculos/:id",
           "action": "EliminarVehiculoAction",
-          "roles": ["DRIVER"]
+          "roles": [
+            "DRIVER"
+          ]
         }
       ],
       "actions": {
@@ -1239,21 +1929,29 @@
           "file": "src/modules/vehiculos/actions/crear-vehiculo.action.ts",
           "dtoIn": "src/modules/vehiculos/dto/crear-vehiculo.dto.ts",
           "dtoOut": "src/modules/vehiculos/dto/vehiculo-response.dto.ts",
-          "dependsOn": ["VehiculoRepository"]
+          "dependsOn": [
+            "VehiculoRepository"
+          ]
         },
         "GetMisVehiculosAction": {
           "file": "src/modules/vehiculos/actions/get-mis-vehiculos.action.ts",
           "dtoOut": "src/modules/vehiculos/dto/vehiculo-response.dto.ts",
-          "dependsOn": ["VehiculoRepository"]
+          "dependsOn": [
+            "VehiculoRepository"
+          ]
         },
         "SetVehiculoPredeterminadoAction": {
           "file": "src/modules/vehiculos/actions/set-vehiculo-predeterminado.action.ts",
           "dtoOut": "src/modules/vehiculos/dto/vehiculo-response.dto.ts",
-          "dependsOn": ["VehiculoRepository"]
+          "dependsOn": [
+            "VehiculoRepository"
+          ]
         },
         "EliminarVehiculoAction": {
           "file": "src/modules/vehiculos/actions/eliminar-vehiculo.action.ts",
-          "dependsOn": ["VehiculoRepository"]
+          "dependsOn": [
+            "VehiculoRepository"
+          ]
         }
       },
       "repositories": {
@@ -1357,70 +2055,122 @@
           "file": "src/modules/reservas/actions/cotizar-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/cotizar-reserva.dto.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaPriceAssembler"]
+          "dependsOn": [
+            "ReservaPriceAssembler"
+          ]
         },
         "CrearReservaAction": {
           "file": "src/modules/reservas/actions/crear-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/crear-reserva.dto.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository", "ReservaPriceAssembler", "EspaciosRealtimeService", "PrismaService"]
+          "dependsOn": [
+            "ReservaRepository",
+            "ReservaPriceAssembler",
+            "EspaciosRealtimeService",
+            "PrismaService"
+          ]
         },
         "GetMisReservasAction": {
           "file": "src/modules/reservas/actions/get-mis-reservas.action.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository"]
+          "dependsOn": [
+            "ReservaRepository"
+          ]
         },
         "GetReservasEstacionamientoAction": {
           "file": "src/modules/reservas/actions/get-reservas-estacionamiento.action.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository"]
+          "dependsOn": [
+            "ReservaRepository"
+          ]
         },
         "GetReservaByIdAction": {
           "file": "src/modules/reservas/actions/get-reserva-by-id.action.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository"]
+          "dependsOn": [
+            "ReservaRepository"
+          ]
         },
         "CancelarReservaAction": {
           "file": "src/modules/reservas/actions/cancelar-reserva.action.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository", "EspaciosRealtimeService", "PrismaService"]
+          "dependsOn": [
+            "ReservaRepository",
+            "EspaciosRealtimeService",
+            "PrismaService"
+          ]
         },
         "IniciarPagoReservaAction": {
           "file": "src/modules/reservas/actions/iniciar-pago-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/pago.dto.ts",
           "dtoOut": "src/modules/reservas/dto/pago.dto.ts",
-          "dependsOn": ["ReservaRepository", "PaymentStrategyResolver"]
+          "dependsOn": [
+            "ReservaRepository",
+            "PaymentStrategyResolver"
+          ]
         },
         "ConfirmarPagoReservaAction": {
           "file": "src/modules/reservas/actions/confirmar-pago-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/pago.dto.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository", "PaymentStrategyResolver", "PrismaService"]
+          "dependsOn": [
+            "ReservaRepository",
+            "PaymentStrategyResolver",
+            "PrismaService"
+          ]
         },
         "VerificarAccesoReservaAction": {
           "file": "src/modules/reservas/actions/verificar-acceso-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/verificar-acceso.dto.ts",
           "dtoOut": "src/modules/reservas/dto/verificar-acceso.dto.ts",
-          "dependsOn": ["ReservaRepository", "PrismaService"]
+          "dependsOn": [
+            "ReservaRepository",
+            "PrismaService"
+          ]
         },
         "RegistrarMovimientoReservaAction": {
           "file": "src/modules/reservas/actions/registrar-movimiento-reserva.action.ts",
           "dtoIn": "src/modules/reservas/dto/registrar-movimiento.dto.ts",
           "dtoOut": "src/modules/reservas/dto/reserva-response.dto.ts",
-          "dependsOn": ["ReservaRepository", "PrismaService", "EspaciosRealtimeService"]
+          "dependsOn": [
+            "ReservaRepository",
+            "PrismaService",
+            "EspaciosRealtimeService"
+          ]
+        },
+        "VencerReservasAction": {
+          "file": "src/modules/reservas/actions/vencer-reservas.action.ts",
+          "dependsOn": [
+            "ReservaVencidaRepository",
+            "EspaciosRealtimeService"
+          ],
+          "summary": "Cancelación automática de reservas sin pago o llegada; sin cambios de esquema"
         }
       },
       "repositories": {
         "reserva": {
           "interface": "src/modules/reservas/repositories/reserva.repository.ts",
           "implementation": "src/modules/reservas/repositories/prisma-reserva.repository.ts"
+        },
+        "vencidas": {
+          "interface": "src/modules/reservas/repositories/reserva-vencida.repository.ts",
+          "implementation": "src/modules/reservas/repositories/prisma-reserva-vencida.repository.ts"
+        },
+        "qrEstatico": {
+          "interface": "src/modules/reservas/repositories/qr-estatico.repository.ts",
+          "implementation": "src/modules/reservas/repositories/file-qr-estatico.repository.ts",
+          "summary": "Imagen bancaria por parqueo en configuración local; sin cambios de esquema"
         }
       },
       "strategies": {
         "interface": "src/modules/reservas/strategies/payment-strategy.interface.ts",
         "resolver": "src/modules/reservas/strategies/payment-strategy.resolver.ts",
         "efectivo": "src/modules/reservas/strategies/efectivo-payment.strategy.ts",
-        "qr": "src/modules/reservas/strategies/qr-payment.strategy.ts"
+        "qr": "src/modules/reservas/strategies/qr-payment.strategy.ts",
+        "qrDependsOn": [
+          "QrEstaticoRepository"
+        ],
+        "qrConfirmation": "Manual por personal autorizado del parqueo, exige confirmadoManualmente=true"
       },
       "decorator": {
         "component": "src/modules/reservas/domain/decorator/reservable.component.ts",
@@ -1438,7 +2188,15 @@
         "src/modules/reservas/dto/pago.dto.ts",
         "src/modules/reservas/dto/verificar-acceso.dto.ts",
         "src/modules/reservas/dto/registrar-movimiento.dto.ts"
-      ]
+      ],
+      "policies": {
+        "vencimiento": "src/modules/reservas/domain/reserva-vencimiento.policy.ts",
+        "tarifa": "src/modules/reservas/domain/reserva-tarifa.policy.ts"
+      },
+      "services": [
+        "src/modules/reservas/services/reserva-vencimiento-worker.service.ts"
+      ],
+      "entryHoursPolicy": "src/modules/reservas/domain/reserva-horario.policy.ts"
     },
     "realtime": {
       "path": "src/modules/realtime",
@@ -1448,8 +2206,15 @@
           "name": "EspaciosRealtimeGateway",
           "file": "src/modules/realtime/gateways/espacios-realtime.gateway.ts",
           "namespace": "/realtime",
-          "eventsIn": ["room:join-catalogo", "room:leave-catalogo", "room:join-parking", "room:leave-parking"],
-          "eventsOut": ["espacio:actualizado"]
+          "eventsIn": [
+            "room:join-catalogo",
+            "room:leave-catalogo",
+            "room:join-parking",
+            "room:leave-parking"
+          ],
+          "eventsOut": [
+            "espacio:actualizado"
+          ]
         }
       ],
       "services": [

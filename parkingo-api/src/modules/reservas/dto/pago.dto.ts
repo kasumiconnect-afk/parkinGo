@@ -1,6 +1,6 @@
 // src/modules/reservas/dto/pago.dto.ts
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsNumber, IsString, Min } from 'class-validator';
+import { IsEnum, IsOptional, IsNumber, IsString, IsBoolean, Min } from 'class-validator';
 import { METODOS_PAGO, type MetodoPagoTipo } from '../strategies/payment-strategy.interface.js';
 
 export class IniciarPagoDto {
@@ -16,6 +16,10 @@ export class IniciarPagoDto {
 }
 
 export class ConfirmarPagoDto {
+  @ApiPropertyOptional({ description: 'El operador confirma que comprobó la transferencia bancaria.' })
+  @IsOptional()
+  @IsBoolean()
+  confirmadoManualmente?: boolean;
   @ApiProperty({
     enum: METODOS_PAGO,
     example: 'EFECTIVO',
@@ -53,14 +57,18 @@ export class ConfirmarPagoDto {
 }
 
 export class QrDataResponseDto {
-  @ApiProperty({ example: 'PARKINGO:QR:PAGO:TKT-2026-1402:25.00:BOB:1731850000' })
-  qrTextoPayload!: string;
+  @ApiProperty({ description: 'Imagen bancaria estática original del parqueo' })
+  imagenUrl!: string;
+  @ApiProperty() banco!: string;
+  @ApiProperty() titular!: string;
+  @ApiProperty() validoHasta!: string;
 
   @ApiProperty({ example: '2026-11-17T15:10:00.000Z' })
   expiraEn!: string;
 }
 
 export class InicioPagoResponseDto {
+  @ApiPropertyOptional() confirmacionManual?: boolean;
   @ApiProperty({ enum: METODOS_PAGO, example: 'QR' })
   metodoPago!: MetodoPagoTipo;
 

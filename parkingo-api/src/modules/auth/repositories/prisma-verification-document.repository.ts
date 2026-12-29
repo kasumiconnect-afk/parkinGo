@@ -44,6 +44,11 @@ export class PrismaVerificationDocumentRepository implements VerificationDocumen
         });
     }
 
+    async findByFileUrl(fileUrl: string): Promise<VerificationDocumentEntity | null> {
+        const doc = await this.prisma.userVerificationDocument.findFirst({ where: { fileUrl } });
+        return doc ? this.toEntity(doc) : null;
+    }
+
     async create(data: CreateVerificationDocumentData): Promise<VerificationDocumentEntity> {
         const doc: PrismaUserVerificationDocumentRecord = await this.prisma.userVerificationDocument.create({
             data: {

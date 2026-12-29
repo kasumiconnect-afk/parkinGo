@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { Tarifa } from '@prisma/client';
@@ -55,7 +56,9 @@ export class PrismaTarifaRepository implements TarifaRepository {
     return this.prisma.tarifa.update({
       where: { id },
       data: {
-        ...(data.descripcion !== undefined && { descripcion: data.descripcion }),
+        ...(data.descripcion !== undefined && {
+          descripcion: data.descripcion,
+        }),
         ...(data.monto !== undefined && { monto: data.monto }),
         ...(data.modalidad !== undefined && { modalidad: data.modalidad }),
         ...(data.estado !== undefined && { estado: data.estado }),
@@ -64,8 +67,10 @@ export class PrismaTarifaRepository implements TarifaRepository {
   }
 
   async delete(id: string): Promise<Tarifa> {
-    return this.prisma.tarifa.delete({
-      where: { id },
+    return deletePreservingHistory(this.prisma, 'tarifa', id, async (tx) => {
+      return tx.tarifa.delete({
+        where: { id },
+      });
     });
   }
 }

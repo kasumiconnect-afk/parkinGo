@@ -5,6 +5,7 @@ import { UsuarioRepository } from '../../usuarios/repositories/usuario.repositor
 import { VerifyOtpDto } from '../dto/verify-otp.dto.js';
 import { EmailVerificationTokenRepository } from '../repositories/email-verification-token.repository.js';
 import { OtpUtil } from '../utils/otp.util.js';
+import { passwordVersion } from '../utils/password-version.util.js';
 
 @Injectable()
 export class VerifyOtpAuthAction {
@@ -96,6 +97,7 @@ export class VerifyOtpAuthAction {
 
         // 9. Generar token de sesión JWT solo para cuentas activas recién verificadas
         const token = await this.jwtService.signAsync({
+            passwordVersion: passwordVersion(user.password!),
             sub: user.id,
             email: user.email,
             roleId: user.roleId,

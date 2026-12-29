@@ -21,7 +21,8 @@ export class TotpService {
         const rawSecret =
             configService?.get<string>('TWO_FACTOR_ENCRYPTION_KEY') ||
             configService?.get<string>('JWT_SECRET') ||
-            'parkingo-default-2fa-key';
+            process.env.TWO_FACTOR_ENCRYPTION_KEY || process.env.JWT_SECRET;
+        if (!rawSecret) throw new Error('Configura una clave segura para el segundo factor.');
         this.encryptionKey = createHash('sha256').update(rawSecret).digest();
     }
 

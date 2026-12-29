@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { ServicioExtra } from '@prisma/client';
@@ -49,12 +50,17 @@ export class PrismaServicioExtraRepository implements ServicioExtraRepository {
     });
   }
 
-  async update(id: string, data: UpdateServicioExtraData): Promise<ServicioExtra> {
+  async update(
+    id: string,
+    data: UpdateServicioExtraData,
+  ): Promise<ServicioExtra> {
     return this.prisma.servicioExtra.update({
       where: { id },
       data: {
         ...(data.nombre !== undefined && { nombre: data.nombre }),
-        ...(data.descripcion !== undefined && { descripcion: data.descripcion }),
+        ...(data.descripcion !== undefined && {
+          descripcion: data.descripcion,
+        }),
         ...(data.precio !== undefined && { precio: data.precio }),
         ...(data.activo !== undefined && { activo: data.activo }),
       },
@@ -62,8 +68,10 @@ export class PrismaServicioExtraRepository implements ServicioExtraRepository {
   }
 
   async delete(id: string): Promise<ServicioExtra> {
-    return this.prisma.servicioExtra.delete({
-      where: { id },
+    return deletePreservingHistory(this.prisma, 'servicio', id, async (tx) => {
+      return tx.servicioExtra.delete({
+        where: { id },
+      });
     });
   }
 }

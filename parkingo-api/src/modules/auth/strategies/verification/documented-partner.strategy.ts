@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, InternalServerErrorException } from '@
 import { UserStatus } from '../../../usuarios/entities/usuario.entity.js';
 import fs from 'fs/promises';
 import path from 'path';
+import { readFileSync } from 'node:fs';
 import { RegisterAuthDto } from '../../dto/register-auth.dto.js';
 import { VerificationDocumentRepository } from '../../repositories/verification-document.repository.js';
 import {
@@ -27,7 +28,7 @@ export class DocumentedPartnerStrategy implements UserVerificationStrategy {
         const isPdfMime = file.mimetype === 'application/pdf';
         const isPdfExt = file.originalname.toLowerCase().endsWith('.pdf');
 
-        if (!isPdfMime && !isPdfExt) {
+        if (!isPdfMime || !isPdfExt) {
             throw new BadRequestException(
                 'El documento de respaldo debe estar estrictamente en formato PDF.',
             );
@@ -38,6 +39,15 @@ export class DocumentedPartnerStrategy implements UserVerificationStrategy {
             throw new BadRequestException(
                 'El documento PDF excede el límite máximo permitido de 10 MB.',
             );
+        }
+        let content: Buffer | undefined;
+        try {
+            content = file.buffer ?? (file.path ? readFileSync(file.path) : undefined);
+        } catch {
+            throw new BadRequestException('No se pudo leer el documento PDF.');
+        }
+        if (!content || content.length > maxSizeBytes || content.subarray(0, 5).toString('ascii') !== '%PDF-' || !content.subarray(-1024).includes(Buffer.from('%%EOF'))) {
+            throw new BadRequestException('El archivo debe contener un documento PDF, no solo tener su extensión.');
         }
     }
 

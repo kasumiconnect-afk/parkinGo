@@ -18,6 +18,7 @@ function setup(estado = 'CONFIRMADA', movimientos: Array<{ tipoMovimiento: strin
     movimiento: { create: vi.fn().mockResolvedValue({}) },
     espacio: { update: vi.fn().mockResolvedValue({}) },
     pago: { create: vi.fn().mockResolvedValue({}) },
+    vehiculo: { count: vi.fn().mockResolvedValue(0) },
     detalleReservacion: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
   };
   const prisma = { $transaction: (run: (transaction: typeof tx) => Promise<unknown>) => run(tx) };
@@ -25,6 +26,16 @@ function setup(estado = 'CONFIRMADA', movimientos: Array<{ tipoMovimiento: strin
 }
 
 describe('Recorrido de reserva: transiciones y plazas', () => {
+  it('revalida la propiedad del vehículo antes de crear dentro de la transacción', async () => {
+    const {tx,repository}=setup();
+    await expect(repository.create({codigoReserva:'TKT',qrToken:'TKT',total:5,modalidad:'HORA',estacionamientoId:'park',clienteId:'driver',detalles:[{espacioId:'espacio-1',vehiculoId:'otro-vehiculo',inicioReserva:new Date(),finReserva:new Date(Date.now()+3600000),precioUnitarioAplicado:5,subtotal:5}]})).rejects.toThrow('pertenecer');
+    expect(tx.vehiculo.count).toHaveBeenCalledWith({where:{id:{in:['otro-vehiculo']},propietarioId:'driver'}});expect(tx.pago.create).not.toHaveBeenCalled();
+  });
+  it.each(['MANTENIMIENTO','OCUPADO'])('revalida plaza %s dentro de la transacción', async estado => {
+    const {tx,repository}=setup();tx.$queryRaw.mockResolvedValue([{id:'espacio-1',estado}] as never);
+    await expect(repository.create({codigoReserva:'TKT',qrToken:'TKT',total:5,modalidad:'HORA',estacionamientoId:'park',clienteId:'driver',detalles:[{espacioId:'espacio-1',inicioReserva:new Date(),finReserva:new Date(Date.now()+3600000),precioUnitarioAplicado:5,subtotal:5}]})).rejects.toThrow('mantenimiento');
+    expect(tx.pago.create).not.toHaveBeenCalled();
+  });
   it('entrada ocupa solo la plaza elegida y cambia la boleta a EN_CURSO', async () => {
     const { tx, repository } = setup();
     await repository.registrarMovimiento('reserva', 'detalle-1', 'ENTRADA', 'operador');
@@ -83,6 +94,24 @@ describe('Recorrido de reserva: transiciones y plazas', () => {
     tx.detalleReservacion.findFirst.mockResolvedValue({ espacioId: 'espacio-1' });
     await expect(repository.create({ codigoReserva: 'TKT-TEST', qrToken: 'TKT-TEST', total: 5, modalidad: 'HORA', estacionamientoId: 'parqueo', clienteId: 'cliente', detalles: [{ espacioId: 'espacio-1', inicioReserva: new Date(), finReserva: new Date(Date.now() + 3600000), precioUnitarioAplicado: 5, subtotal: 5 }] })).rejects.toThrow('acaba de reservarse');
     expect(tx.$queryRaw).toHaveBeenCalledOnce();
+  });
+
+  it('rechaza pago tardío dentro de la transacción aunque el worker aún no haya cancelado', async () => {
+    const { tx, repository } = setup('PENDIENTE_PAGO');
+    const actual = await tx.reservacion.findUnique();
+    Object.assign(actual, { fechaCreacion: new Date(Date.now() - 60 * 60_000), pagos: [{ estado: 'PENDIENTE', metodoPago: 'QR' }] });
+    for (const detail of actual.detalles) Object.assign(detail, { inicioReserva: new Date(Date.now() - 60 * 60_000), finReserva: new Date(Date.now() + 60 * 60_000) });
+    await expect(repository.registrarPagoYConfirmar('reserva', { monto: 10, metodoPago: 'QR' })).rejects.toThrow('venció');
+    expect(tx.pago.create).not.toHaveBeenCalled();
+  });
+
+  it('rechaza entrada fuera del horario sin crear un movimiento ficticio', async () => {
+    const { tx, repository } = setup('CONFIRMADA');
+    const actual = await tx.reservacion.findUnique();
+    Object.assign(actual, { fechaCreacion: new Date(Date.now() - 120 * 60_000), pagos: [] });
+    for (const detail of actual.detalles) Object.assign(detail, { inicioReserva: new Date(Date.now() - 120 * 60_000), finReserva: new Date(Date.now() - 60_000) });
+    await expect(repository.registrarMovimiento('reserva', 'detalle-1', 'ENTRADA')).rejects.toThrow('venció');
+    expect(tx.movimiento.create).not.toHaveBeenCalled();
   });
 });
 

@@ -6,6 +6,7 @@ export default defineConfig({
   // added by `nest g library`.
   plugins: [tsconfigPaths()],
   test: {
+    env: { JWT_SECRET: 'unit-test-only-key-with-at-least-32-characters' },
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],

@@ -5,6 +5,7 @@ import {
 } from './reservable.component.js';
 import { EspacioReservadoComponent } from './espacio-reservado.component.js';
 import { ServicioExtraDecorator } from './servicio-extra.decorator.js';
+import type { ModalidadReserva } from '../reserva-tarifa.policy.js';
 
 export interface ParametrosExtraEnsamblaje {
   servicioExtraId: string;
@@ -18,6 +19,7 @@ export interface ParametrosEspacioEnsamblaje {
   codigoEspacio: string;
   precioBaseUnitario: number;
   duracionHoras: number;
+  modalidad?: ModalidadReserva;
   extras?: ParametrosExtraEnsamblaje[];
 }
 
@@ -37,6 +39,7 @@ export class ReservaPriceAssembler {
       params.codigoEspacio,
       params.precioBaseUnitario,
       params.duracionHoras,
+      params.modalidad,
     );
 
     if (params.extras && params.extras.length > 0) {

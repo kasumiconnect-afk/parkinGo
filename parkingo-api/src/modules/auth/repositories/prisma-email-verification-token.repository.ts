@@ -1,68 +1,97 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 // src/modules/auth/repositories/prisma-email-verification-token.repository.ts
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import {
-    EmailVerificationTokenRecord,
-    EmailVerificationTokenRepository,
+  EmailVerificationTokenRecord,
+  EmailVerificationTokenRepository,
 } from './email-verification-token.repository.js';
 
 @Injectable()
 export class PrismaEmailVerificationTokenRepository implements EmailVerificationTokenRepository {
-    constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-    async create(userId: string, codeHash: string, expiresAt: Date): Promise<EmailVerificationTokenRecord> {
-        return this.prisma.emailVerificationToken.create({
-            data: {
-                userId,
-                codeHash,
-                expiresAt,
-            },
-        });
-    }
+  async create(
+    userId: string,
+    codeHash: string,
+    expiresAt: Date,
+  ): Promise<EmailVerificationTokenRecord> {
+    return this.prisma.emailVerificationToken.create({
+      data: {
+        userId,
+        codeHash,
+        expiresAt,
+      },
+    });
+  }
 
-    async findLatestByUserId(userId: string): Promise<EmailVerificationTokenRecord | null> {
-        return this.prisma.emailVerificationToken.findFirst({
-            where: { userId },
-            orderBy: { createdAt: 'desc' },
-        });
-    }
+  async findLatestByUserId(
+    userId: string,
+  ): Promise<EmailVerificationTokenRecord | null> {
+    return this.prisma.emailVerificationToken.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 
-    async incrementAttempts(id: string): Promise<void> {
-        await this.prisma.emailVerificationToken.update({
-            where: { id },
-            data: {
-                attempts: { increment: 1 },
-            },
-        });
-    }
+  async incrementAttempts(id: string): Promise<void> {
+    await this.prisma.emailVerificationToken.update({
+      where: { id },
+      data: {
+        attempts: { increment: 1 },
+      },
+    });
+  }
 
-    async deleteByUserId(userId: string): Promise<void> {
-        await this.prisma.emailVerificationToken.deleteMany({
-            where: { userId },
-        });
-    }
+  async deleteByUserId(userId: string): Promise<void> {
+    await this.prisma.emailVerificationToken.deleteMany({
+      where: { userId },
+    });
+  }
 
-    async purgeExpiredUnverifiedUsers(): Promise<number> {
-        const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
-        const unverified = await this.prisma.user.findMany({
-            where: {
+  async purgeExpiredUnverifiedUsers(): Promise<number> {
+    const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
+    const unverified = await this.prisma.user.findMany({
+      where: {
+        isVerified: false,
+        createdAt: { lt: fifteenMinutesAgo },
+        role: {
+          name: { in: ['DRIVER', 'HOST', 'PARKING_ADMIN'] },
+        },
+      },
+      select: { id: true },
+    });
+
+    let deleted = 0;
+    for (const candidate of unverified) {
+      try {
+        deleted += await deletePreservingHistory(
+          this.prisma,
+          'usuario',
+          candidate.id,
+          async (tx) => {
+            // Recheck eligibility after the lock: verification may have completed since the initial query.
+            const result = await tx.user.deleteMany({
+              where: {
+                id: candidate.id,
                 isVerified: false,
                 createdAt: { lt: fifteenMinutesAgo },
-                role: {
-                    name: { in: ['DRIVER', 'HOST', 'PARKING_ADMIN'] },
-                },
-            },
-            select: { id: true },
-        });
-
-        if (unverified.length > 0) {
-            const ids = unverified.map((u) => u.id);
-            await this.prisma.user.deleteMany({
-                where: { id: { in: ids } },
+                role: { name: { in: ['DRIVER', 'HOST', 'PARKING_ADMIN'] } },
+              },
             });
-            return ids.length;
-        }
-        return 0;
+            return result.count;
+          },
+        );
+      } catch (error) {
+        if (
+          error instanceof ConflictException ||
+          error instanceof NotFoundException
+        )
+          continue;
+        throw error;
+      }
     }
+    return deleted;
+  }
 }
-

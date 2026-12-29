@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { Nivel } from '@prisma/client';
@@ -21,18 +22,19 @@ export class PrismaNivelRepository implements NivelRepository {
     });
   }
 
-  async findById(
-    id: string,
-  ): Promise<(Nivel & {
-    estacionamiento: {
-      id: string;
-      tenantId: string;
-      tenant?: {
-        usuarioId: string;
-      };
-      operadores: { id: string }[];
-    };
-  }) | null> {
+  async findById(id: string): Promise<
+    | (Nivel & {
+        estacionamiento: {
+          id: string;
+          tenantId: string;
+          tenant?: {
+            usuarioId: string;
+          };
+          operadores: { id: string }[];
+        };
+      })
+    | null
+  > {
     return this.prisma.nivel.findUnique({
       where: { id },
       include: {
@@ -82,8 +84,10 @@ export class PrismaNivelRepository implements NivelRepository {
   }
 
   async delete(id: string): Promise<Nivel> {
-    return this.prisma.nivel.delete({
-      where: { id },
+    return deletePreservingHistory(this.prisma, 'nivel', id, async (tx) => {
+      return tx.nivel.delete({
+        where: { id },
+      });
     });
   }
 }

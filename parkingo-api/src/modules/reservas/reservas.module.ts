@@ -1,4 +1,14 @@
+import { GetDisponibilidadAction } from './actions/get-disponibilidad.action.js';
+import { DisponibilidadRepository } from './repositories/disponibilidad.repository.js';
+import { PrismaDisponibilidadRepository } from './repositories/prisma-disponibilidad.repository.js';
 import { Module } from '@nestjs/common';
+import { QrEstaticoRepository } from './repositories/qr-estatico.repository.js';
+import { FileQrEstaticoRepository } from './repositories/file-qr-estatico.repository.js';
+import { ReservaVencimientoPolicy } from './domain/reserva-vencimiento.policy.js';
+import { ReservaVencidaRepository } from './repositories/reserva-vencida.repository.js';
+import { PrismaReservaVencidaRepository } from './repositories/prisma-reserva-vencida.repository.js';
+import { VencerReservasAction } from './actions/vencer-reservas.action.js';
+import { ReservaVencimientoWorker } from './services/reserva-vencimiento-worker.service.js';
 import { ReservasController } from './controllers/reservas.controller.js';
 import { CotizarReservaAction } from './actions/cotizar-reserva.action.js';
 import { CrearReservaAction } from './actions/crear-reserva.action.js';
@@ -19,6 +29,13 @@ import { PrismaReservaRepository } from './repositories/prisma-reserva.repositor
 @Module({
   controllers: [ReservasController],
   providers: [
+    GetDisponibilidadAction,
+    { provide: DisponibilidadRepository, useClass: PrismaDisponibilidadRepository },
+    { provide: QrEstaticoRepository, useClass: FileQrEstaticoRepository },
+    ReservaVencimientoPolicy,
+    { provide: ReservaVencidaRepository, useClass: PrismaReservaVencidaRepository },
+    VencerReservasAction,
+    ReservaVencimientoWorker,
     CotizarReservaAction,
     CrearReservaAction,
     GetMisReservasAction,

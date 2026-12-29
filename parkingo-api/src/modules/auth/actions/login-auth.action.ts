@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { LoginAuthDto } from '../dto/login-auth.dto.js';
 import { UsuarioRepository } from '../../usuarios/repositories/usuario.repository.js';
 import { LoginLockoutService } from '../services/login-lockout.service.js';
+import { passwordVersion } from '../utils/password-version.util.js';
 
 @Injectable()
 export class LoginAuthAction {
@@ -66,6 +67,7 @@ export class LoginAuthAction {
                     roleId: user.roleId,
                     roleName: user.role?.name,
                     scope: '2FA_PENDING',
+                    passwordVersion: passwordVersion(user.password),
                 },
                 { expiresIn: '5m' },
             );
@@ -82,6 +84,7 @@ export class LoginAuthAction {
 
         // 8. Crear el "Payload" que irá dentro del JWT
         const payload = {
+            passwordVersion: passwordVersion(user.password),
             sub: user.id,
             email: user.email,
             roleId: user.roleId,

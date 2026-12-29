@@ -3,6 +3,7 @@ import {
   IsArray,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -72,12 +73,13 @@ export class CrearReservaDto {
   estacionamientoId!: string;
 
   @ApiPropertyOptional({
-    description: 'Modalidad de tarifa aplicada (HORA, DIA, MES)',
+    description: 'Modalidad de tarifa aplicada: HORA o DIA (24 horas desde el ingreso)',
     enum: ModalidadTarifa,
     default: ModalidadTarifa.HORA,
   })
   @IsOptional()
   @IsEnum(ModalidadTarifa, { message: 'Modalidad de tarifa inválida' })
+  @IsIn(['HORA', 'DIA'])
   modalidad?: ModalidadTarifa = ModalidadTarifa.HORA;
 
   @ApiPropertyOptional({

@@ -1,3 +1,5 @@
+import { VerificationDocumentMiddleware } from './middleware/verification-document.middleware.js';
+import { AuthorizeVerificationDocumentAction } from './actions/authorize-verification-document.action.js';
 // src/modules/auth/auth.module.ts
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -25,6 +27,11 @@ import { DocumentedPartnerStrategy } from './strategies/verification/documented-
 import { StandardDriverStrategy } from './strategies/verification/standard-driver.strategy.js';
 import { UserVerificationContext } from './strategies/verification/user-verification.context.js';
 import { UserVerificationStrategyResolver } from './strategies/verification/user-verification-strategy.resolver.js';
+import { RequestPasswordResetAction } from './actions/request-password-reset.action.js';
+import { ResetPasswordAction } from './actions/reset-password.action.js';
+import { PasswordResetTokenService } from './services/password-reset-token.service.js';
+import { PasswordRecoveryRepository } from './repositories/password-recovery.repository.js';
+import { PrismaPasswordRecoveryRepository } from './repositories/prisma-password-recovery.repository.js';
 
 @Module({
     imports: [
@@ -43,7 +50,13 @@ import { UserVerificationStrategyResolver } from './strategies/verification/user
     ],
     controllers: [AuthController],
     providers: [
+        VerificationDocumentMiddleware,
+        AuthorizeVerificationDocumentAction,
         RegisterAuthAction,
+        RequestPasswordResetAction,
+        ResetPasswordAction,
+        PasswordResetTokenService,
+        { provide: PasswordRecoveryRepository, useClass: PrismaPasswordRecoveryRepository },
         LoginAuthAction,
         VerifyOtpAuthAction,
         ResendOtpAuthAction,

@@ -1,3 +1,4 @@
+import { BACKGROUND_UPLOAD_LIMITS } from '../services/image-upload.service.js';
 import {
   Body,
   Controller,
@@ -155,7 +156,7 @@ export class CroquisController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('PARKING_ADMIN', 'HOST')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', BACKGROUND_UPLOAD_LIMITS))
   @Post('me/niveles/:nivelId/croquis/fondo-imagen')
   async subirFondoCroquis(
     @Param('nivelId') nivelId: string,

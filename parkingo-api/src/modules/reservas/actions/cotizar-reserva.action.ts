@@ -8,6 +8,8 @@ import {
   CotizarReservaDto,
 } from '../dto/cotizar-reserva.dto.js';
 import { CotizacionReservaResponseDto } from '../dto/reserva-response.dto.js';
+import { ReservaTarifaPolicy } from '../domain/reserva-tarifa.policy.js';
+import { validarIngreso } from '../domain/reserva-horario.policy.js';
 import {
   ReservaPriceAssembler,
   ParametrosEspacioEnsamblaje,
@@ -22,6 +24,7 @@ export class CotizarReservaAction {
       where: { id: dto.estacionamientoId },
       include: {
         tarifas: { where: { estado: 'ACTIVO' } },
+        horarios: { include: { horario: true } },
         serviciosExtras: { where: { activo: true } },
       },
     });
@@ -32,9 +35,9 @@ export class CotizarReservaAction {
       );
     }
 
-    // Tarifa base estándar por hora (usar tarifa vigente de estacionamiento o default 10)
-    const tarifaBaseHora =
-      estacionamiento.tarifas.find((t) => t.modalidad === 'HORA')?.monto ?? 10;
+    if (estacionamiento.estado !== 'APROBADO') throw new BadRequestException('Solo se puede reservar en un parqueo aprobado.');
+    const modalidad = ReservaTarifaPolicy.modalidad(dto.modalidad);
+    const tarifa = ReservaTarifaPolicy.seleccionar(estacionamiento.tarifas, modalidad);
 
     // Obtener información de los espacios solicitados
     const espaciosIds = dto.espacios.map((e) => e.espacioId);
@@ -79,12 +82,14 @@ export class CotizarReservaAction {
         return {
           espacioId: espacioDb.id,
           codigoEspacio: espacioDb.codigoEspacio,
-          precioBaseUnitario: tarifaBaseHora,
-          duracionHoras: espDto.duracionHoras,
+          precioBaseUnitario: tarifa.monto,
+          duracionHoras: ReservaTarifaPolicy.duracion(espDto.duracionHoras, modalidad),
+          modalidad,
           extras: extrasValidados,
         };
       },
     );
+    for(const item of dto.espacios)validarIngreso(estacionamiento.horarios.map(h=>h.horario),item.inicioReserva?new Date(item.inicioReserva):new Date());
 
     // Ejecutar cálculo mediante el patrón Decorator
     const calculo = ReservaPriceAssembler.calcularBoleta(espaciosEnsamblaje);

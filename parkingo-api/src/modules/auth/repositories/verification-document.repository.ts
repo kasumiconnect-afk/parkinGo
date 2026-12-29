@@ -15,6 +15,7 @@ export interface CreateVerificationDocumentData {
 }
 
 export abstract class VerificationDocumentRepository {
+    abstract findByFileUrl(fileUrl: string): Promise<VerificationDocumentEntity | null>;
     abstract create(data: CreateVerificationDocumentData): Promise<VerificationDocumentEntity>;
     abstract findByUserId(userId: string): Promise<VerificationDocumentEntity[]>;
     abstract findPending(): Promise<VerificationDocumentEntity[]>;

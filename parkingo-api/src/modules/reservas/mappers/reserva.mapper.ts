@@ -51,6 +51,7 @@ export class ReservaMapper {
     const todosMovimientos = detallesDto.flatMap((d) => d.movimientos || []);
     const entrada = todosMovimientos.find((m) => m.tipoMovimiento === 'ENTRADA');
     const salida = todosMovimientos.find((m) => m.tipoMovimiento === 'SALIDA');
+    const metodoConfirmado = r.pagos?.find(pago => pago.estado === 'COMPLETADO')?.metodoPago;
 
     return {
       id: r.id,
@@ -66,7 +67,7 @@ export class ReservaMapper {
       clienteNombre: `${r.cliente.firstName} ${r.cliente.lastName}`.trim(),
       clienteEmail: r.cliente.email,
       clienteTelefono: r.cliente.phone || null,
-      metodoPago: r.pagos && r.pagos.length > 0 ? r.pagos[0].metodoPago : 'EFECTIVO',
+      metodoPago: metodoConfirmado ?? r.pagos?.[0]?.metodoPago ?? 'EFECTIVO',
       pagos: (r.pagos || []).map((p) => ({
         id: p.id,
         monto: p.monto,

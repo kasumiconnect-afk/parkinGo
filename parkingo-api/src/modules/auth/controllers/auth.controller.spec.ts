@@ -8,6 +8,8 @@ import { SetupTwoFactorAuthAction } from '../actions/setup-two-factor-auth.actio
 import { EnableTwoFactorAuthAction } from '../actions/enable-two-factor-auth.action.js';
 import { VerifyTwoFactorLoginAction } from '../actions/verify-two-factor-login.action.js';
 import { DisableTwoFactorAuthAction } from '../actions/disable-two-factor-auth.action.js';
+import { RequestPasswordResetAction } from '../actions/request-password-reset.action.js';
+import { ResetPasswordAction } from '../actions/reset-password.action.js';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -24,6 +26,8 @@ describe('AuthController', () => {
         { provide: EnableTwoFactorAuthAction, useValue: {} },
         { provide: VerifyTwoFactorLoginAction, useValue: {} },
         { provide: DisableTwoFactorAuthAction, useValue: {} },
+        { provide: RequestPasswordResetAction, useValue: {} },
+        { provide: ResetPasswordAction, useValue: {} },
       ],
     }).compile();
 

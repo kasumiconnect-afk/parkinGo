@@ -1,3 +1,6 @@
+import { ActualizarNombreAction } from '../actions/actualizar-nombre.action.js';
+import { ActualizarNombreDto } from '../dto/actualizar-nombre.dto.js';
+import { PHOTO_UPLOAD_LIMITS } from '../services/image-upload.service.js';
 import {
   Body,
   Controller,
@@ -52,7 +55,18 @@ import { EliminarEstacionamientoRechazadoResponseDto } from '../dto/eliminar-est
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('estacionamientos')
 export class EstacionamientosController {
+  @Roles('PARKING_ADMIN', 'HOST')
+  @Put(':id/nombre')
+  actualizarNombre(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarNombreDto,
+    @CurrentUser() user: { userId: string },
+  ) {
+    return this.actualizarNombreAction.execute(id, dto.nombre, user.userId);
+  }
+
   constructor(
+    private readonly actualizarNombreAction: ActualizarNombreAction,
     private readonly registrarEstacionamientoAction: RegistrarEstacionamientoAction,
     private readonly getMiEstacionamientoAction: GetMiEstacionamientoAction,
     private readonly actualizarHorariosAction: ActualizarHorariosAction,
@@ -89,7 +103,8 @@ export class EstacionamientosController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Conflicto: El tenant ya cuenta con un estacionamiento registrado.',
+    description:
+      'Conflicto: El tenant ya cuenta con un estacionamiento registrado.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -99,7 +114,7 @@ export class EstacionamientosController {
   })
   @Roles('PARKING_ADMIN', 'HOST')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FilesInterceptor('fotos', 10))
+  @UseInterceptors(FilesInterceptor('fotos', 10, PHOTO_UPLOAD_LIMITS))
   @Post()
   async registrar(
     @Body() dto: RegistrarEstacionamientoDto,
@@ -179,7 +194,7 @@ export class EstacionamientosController {
   })
   @Roles('PARKING_ADMIN', 'HOST')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FilesInterceptor('fotos', 10))
+  @UseInterceptors(FilesInterceptor('fotos', 10, PHOTO_UPLOAD_LIMITS))
   @Post('me/fotos')
   async subirFotos(
     @UploadedFiles() fotos: UploadedPhotoFile[] = [],

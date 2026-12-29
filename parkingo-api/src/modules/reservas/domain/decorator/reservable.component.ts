@@ -11,6 +11,8 @@ export interface DesgloseEspacioDto {
   codigoEspacio: string;
   precioBaseUnitario: number;
   duracionHoras: number;
+  modalidad: 'HORA' | 'DIA';
+  cantidadUnidades: number;
   subtotalBaseEspacio: number;
   serviciosExtras: DesgloseServicioExtraDto[];
   subtotalTotalEspacio: number;

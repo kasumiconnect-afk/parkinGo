@@ -1,5 +1,5 @@
 // src/modules/auth/actions/register-auth.action.ts
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, InternalServerErrorException, ServiceUnavailableException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
 import { RoleRepository } from '../../roles/repositories/role.repository.js';
@@ -111,7 +111,8 @@ export class RegisterAuthAction {
             await this.tokenRepository.create(newUser.id, codeHash, expiresAt);
 
             // 12. Despachar correo electrónico transaccional con el OTP
-            await this.mailerService.sendOtpVerificationEmail(newUser.email, newUser.firstName, otpCode);
+            const sent = await this.mailerService.sendOtpVerificationEmail(newUser.email, newUser.firstName, otpCode);
+            if (!sent) throw new ServiceUnavailableException('La cuenta quedó pendiente, pero no se pudo enviar el correo de verificación. Intenta reenviar el código más tarde.');
 
             // 13. Retornar datos seguros
             return {
@@ -134,7 +135,7 @@ export class RegisterAuthAction {
                 },
             };
         } catch (error) {
-            if (error instanceof BadRequestException) throw error;
+            if (error instanceof HttpException) throw error;
             throw new InternalServerErrorException('Ocurrió un error al registrar el usuario');
         }
     }

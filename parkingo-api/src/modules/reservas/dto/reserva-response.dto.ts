@@ -110,10 +110,10 @@ export class BoletaReservaResponseDto {
   @ApiProperty({ example: 'usr-cliente-uuid' })
   clienteId!: string;
 
-  @ApiProperty({ example: 'Brayan Quispe' })
+  @ApiProperty({ example: 'Conductor de ejemplo' })
   clienteNombre!: string;
 
-  @ApiProperty({ example: 'brayan@gmail.com' })
+  @ApiProperty({ example: 'conductor@example.com' })
   clienteEmail!: string;
 
   @ApiPropertyOptional({ example: '+591 71234567' })
@@ -174,6 +174,8 @@ export class CotizacionReservaResponseDto {
     codigoEspacio: string;
     precioBaseUnitario: number;
     duracionHoras: number;
+    modalidad: 'HORA' | 'DIA';
+    cantidadUnidades: number;
     subtotalBaseEspacio: number;
     serviciosExtras: Array<{
       servicioExtraId: string;

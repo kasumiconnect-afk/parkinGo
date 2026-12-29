@@ -1,3 +1,4 @@
+import { ImageUploadService } from '../services/image-upload.service.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -16,6 +17,7 @@ import { UploadedPhotoFile } from './registrar-estacionamiento.action.js';
 @Injectable()
 export class SubirFondoCroquisAction {
   constructor(
+    private readonly images: ImageUploadService,
     private readonly croquisRepository: CroquisRepository,
     private readonly nivelRepository: NivelRepository,
     private readonly tenantRepository: TenantRepository,
@@ -28,20 +30,6 @@ export class SubirFondoCroquisAction {
   ): Promise<CroquisResponseDto> {
     if (!file) {
       throw new BadRequestException('Debes enviar una imagen o plano válido.');
-    }
-
-    const allowedMimeTypes = [
-      'image/png',
-      'image/jpeg',
-      'image/jpg',
-      'image/webp',
-      'image/svg+xml',
-    ];
-
-    if (file.mimetype && !allowedMimeTypes.includes(file.mimetype)) {
-      throw new BadRequestException(
-        'Formato no permitido. Solo se aceptan imágenes PNG, JPG, WEBP o SVG.',
-      );
     }
 
     const nivel = await this.nivelRepository.findById(nivelId);
@@ -73,6 +61,7 @@ export class SubirFondoCroquisAction {
       );
     }
 
+    file = await this.images.prepareBackground(file);
     const uploadDir = path.resolve(process.cwd(), 'uploads', 'croquis');
     await fs.mkdir(uploadDir, { recursive: true });
 
@@ -90,24 +79,25 @@ export class SubirFondoCroquisAction {
 
     // Obtener croquis actual para ver si tenía una imagen previa que limpiar
     const existing = await this.croquisRepository.findByNivelId(nivelId);
-    if (existing?.fondoImagenUrl && existing.fondoImagenUrl.startsWith('/uploads/croquis/')) {
-      const oldPath = path.resolve(
-        process.cwd(),
-        existing.fondoImagenUrl.replace(/^\//, ''),
-      );
-      try {
-        await fs.unlink(oldPath);
-      } catch {
-        // Ignorar si el archivo viejo ya no existía
-      }
-    }
-
     const saved = await this.croquisRepository.upsertByNivelId(nivelId, {
       contenido: existing?.contenido ?? { elementos: [] },
       fondoTipo: 'PERSONALIZADO',
       fondoImagenUrl: publicUrl,
       fondoOpacidad: existing?.fondoOpacidad ?? 0.4,
     });
+
+    if (existing?.fondoImagenUrl && existing.fondoImagenUrl.startsWith('/uploads/croquis/')) {
+      const oldPath = path.resolve(
+        process.cwd(),
+        existing.fondoImagenUrl.replace(/^\//, ''),
+      );
+      try {
+        if (oldPath.startsWith(uploadDir + path.sep) && oldPath !== targetPath) await fs.unlink(oldPath);
+      } catch {
+        // Ignorar si el archivo viejo ya no existía
+      }
+    }
+
 
     return CroquisMapper.toResponseDto(saved);
   }

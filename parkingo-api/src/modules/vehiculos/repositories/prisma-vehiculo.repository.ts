@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
 import { TipoVehiculo, Vehiculo } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
@@ -41,10 +42,7 @@ export class PrismaVehiculoRepository implements VehiculoRepository {
   async findByPropietarioId(propietarioId: string): Promise<Vehiculo[]> {
     return this.prisma.vehiculo.findMany({
       where: { propietarioId },
-      orderBy: [
-        { esPredeterminado: 'desc' },
-        { fechaCreado: 'desc' },
-      ],
+      orderBy: [{ esPredeterminado: 'desc' }, { fechaCreado: 'desc' }],
     });
   }
 
@@ -60,7 +58,10 @@ export class PrismaVehiculoRepository implements VehiculoRepository {
     });
   }
 
-  async setPredeterminado(id: string, propietarioId: string): Promise<Vehiculo> {
+  async setPredeterminado(
+    id: string,
+    propietarioId: string,
+  ): Promise<Vehiculo> {
     return this.prisma.$transaction(async (tx) => {
       await tx.vehiculo.updateMany({
         where: { propietarioId },
@@ -75,8 +76,10 @@ export class PrismaVehiculoRepository implements VehiculoRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.vehiculo.delete({
-      where: { id },
+    return deletePreservingHistory(this.prisma, 'vehiculo', id, async (tx) => {
+      await tx.vehiculo.delete({
+        where: { id },
+      });
     });
   }
 

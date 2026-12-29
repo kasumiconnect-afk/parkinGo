@@ -1,0 +1,9 @@
+import {describe,it,expect,vi} from 'vitest';
+import {GetOperatorReportAction} from './get-operator-report.action.js';
+import {operatorPeriod} from '../repositories/prisma-operator-report.repository.js';
+describe('Reportes reales de operadores',()=>{
+ it('limita propietario a sus operadores y conserva ceros medidos y datos ausentes',async()=>{const repository={list:vi.fn(async()=>[{operatorId:'own',operatorName:'Operador',period:'today' as const,branchName:'Parqueo',operationsCount:0,totalTickets:0,totalRevenue:0,averageHandlingSeconds:null,shiftHoursCompleted:null,incidentsReported:null}])};const action=new GetOperatorReportAction(repository);expect(await action.execute({userId:'owner',roleName:'PARKING_ADMIN'},'today','own')).toMatchObject({totalRevenue:0,shiftHoursCompleted:null});expect(repository.list).toHaveBeenCalledWith('owner','today');await expect(action.execute({userId:'owner',roleName:'PARKING_ADMIN'},'today','foreign')).rejects.toThrow('no disponible');});
+ it('administrador puede consultar operadores sin filtro de propietario',async()=>{const repository={list:vi.fn(async()=>[])};await new GetOperatorReportAction(repository).execute({userId:'admin',roleName:'SUPER_ADMIN'},'week');expect(repository.list).toHaveBeenCalledWith(null,'week');});
+ it('conductor no puede consultar reportes',async()=>{const repository={list:vi.fn(async()=>[])};await expect(new GetOperatorReportAction(repository).execute({userId:'driver',roleName:'DRIVER'},'today')).rejects.toThrow();expect(repository.list).not.toHaveBeenCalled();});
+ it('períodos empiezan en medianoche de Bolivia y semana en lunes',()=>{const now=new Date('2026-12-16T22:00:00Z');expect(operatorPeriod('today',now).start.toISOString()).toBe('2026-12-16T04:00:00.000Z');expect(operatorPeriod('week',now).start.toISOString()).toBe('2026-12-14T04:00:00.000Z');expect(operatorPeriod('month',now).start.toISOString()).toBe('2026-12-01T04:00:00.000Z');});
+});

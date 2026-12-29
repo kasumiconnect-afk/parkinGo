@@ -2,7 +2,8 @@
 
 export interface KpiMetric {
     title: string;
-    value: string | number;
+    value: string | number | null;
+    availability: 'available' | 'unavailable';
     sublabel: string;
     icon: string;
     change?: string;
@@ -11,11 +12,13 @@ export interface KpiMetric {
 
 export interface MonthlyChartPoint {
     month: string;
-    ingresosComisiones: number; // en Bs o USD
+    ingresosComisiones: number | null;
     transacciones: number;
 }
 
 export interface GeneralAnalyticsResponseDto {
+    generatedAt: string;
+    timeZone: 'America/La_Paz';
     kpis: {
         totalUsuarios: KpiMetric;
         adminsParqueo: KpiMetric;
@@ -32,8 +35,8 @@ export interface GeneralAnalyticsResponseDto {
     };
     networkInfo: {
         networkName: string;
-        ocupacionGlobal: number; // 78.4
-        sla: string; // 99.9%
-        sistemaOperativoVersion: string; // Producción v2.4
+        ocupacionGlobal: number | null;
+        sla: string | null;
+        sistemaOperativoVersion: string | null;
     };
 }

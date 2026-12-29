@@ -1,5 +1,9 @@
 // src/modules/reports/controllers/reports.controller.ts
-import { Controller, Get, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, UseGuards, Query, Param, ParseUUIDPipe } from '@nestjs/common';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
+import { GetOperatorReportAction } from '../actions/get-operator-report.action.js';
+import { OperatorReportQueryDto } from '../dto/operator-report.dto.js';
+import { GeneralAnalyticsQueryDto } from '../dto/general-analytics-query.dto.js';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { GetGeneralAnalyticsAction } from '../actions/get-general-analytics.action.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
@@ -11,7 +15,13 @@ import { Roles } from '../../auth/decorators/roles.decorator.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('reports')
 export class ReportsController {
-    constructor(private readonly getGeneralAnalyticsAction: GetGeneralAnalyticsAction) { }
+    constructor(private readonly getGeneralAnalyticsAction: GetGeneralAnalyticsAction, private readonly operatorReport:GetOperatorReportAction) { }
+
+    @Get('operators') @Roles('PARKING_ADMIN','GENERAL_ADMIN','SUPER_ADMIN')
+    operators(@CurrentUser() user:{userId:string;roleName:string},@Query() query:OperatorReportQueryDto){return this.operatorReport.execute(user,query.period??'today');}
+
+    @Get('operators/:id') @Roles('PARKING_ADMIN','GENERAL_ADMIN','SUPER_ADMIN')
+    operator(@Param('id',ParseUUIDPipe) id:string,@CurrentUser() user:{userId:string;roleName:string},@Query() query:OperatorReportQueryDto){return this.operatorReport.execute(user,query.period??'today',id);}
 
     @ApiOperation({
         summary: 'Obtener métricas y KPIs generales de la plataforma',
@@ -23,8 +33,8 @@ export class ReportsController {
     @Roles('SUPER_ADMIN', 'GENERAL_ADMIN')
     @Get('general')
     @HttpCode(HttpStatus.OK)
-    async getGeneralAnalytics() {
-        const analytics = await this.getGeneralAnalyticsAction.execute();
+    async getGeneralAnalytics(@Query() query: GeneralAnalyticsQueryDto) {
+        const analytics = await this.getGeneralAnalyticsAction.execute(query.year);
         return {
             success: true,
             message: 'Métricas analíticas obtenidas exitosamente',

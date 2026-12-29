@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { Espacio } from '@prisma/client';
@@ -83,10 +84,7 @@ export class PrismaEspacioRepository implements EspacioRepository {
           },
         },
       },
-      orderBy: [
-        { nivel: { codigo: 'asc' } },
-        { codigoEspacio: 'asc' },
-      ],
+      orderBy: [{ nivel: { codigo: 'asc' } }, { codigoEspacio: 'asc' }],
     });
   }
 
@@ -94,7 +92,9 @@ export class PrismaEspacioRepository implements EspacioRepository {
     return this.prisma.espacio.update({
       where: { id },
       data: {
-        ...(data.codigoEspacio !== undefined && { codigoEspacio: data.codigoEspacio }),
+        ...(data.codigoEspacio !== undefined && {
+          codigoEspacio: data.codigoEspacio,
+        }),
         ...(data.tipo !== undefined && { tipo: data.tipo }),
         ...(data.modalidad !== undefined && { modalidad: data.modalidad }),
         ...(data.estado !== undefined && { estado: data.estado }),
@@ -111,15 +111,17 @@ export class PrismaEspacioRepository implements EspacioRepository {
   }
 
   async delete(id: string): Promise<Espacio> {
-    return this.prisma.espacio.delete({
-      where: { id },
-      include: {
-        nivel: {
-          select: {
-            codigo: true,
+    return deletePreservingHistory(this.prisma, 'espacio', id, async (tx) => {
+      return tx.espacio.delete({
+        where: { id },
+        include: {
+          nivel: {
+            select: {
+              codigo: true,
+            },
           },
         },
-      },
+      });
     });
   }
 }

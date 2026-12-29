@@ -1,5 +1,16 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  cleanParkingName,
+  parkingNameKey,
+  DUPLICATE_PARKING_NAME,
+} from '../utils/parking-name.policy.js';
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable } from '@nestjs/common';
-import { EstadoEstacionamiento, DiaSemana, FotoEstacionamiento } from '@prisma/client';
+import {
+  EstadoEstacionamiento,
+  DiaSemana,
+  FotoEstacionamiento,
+} from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import {
   CreateEstacionamientoData,
@@ -45,6 +56,28 @@ const ESTACIONAMIENTO_INCLUDES = {
 
 @Injectable()
 export class PrismaEstacionamientoRepository implements EstacionamientoRepository {
+  async existsNombre(nombre: string, excludeId?: string): Promise<boolean> {
+    const names = await this.prisma.estacionamiento.findMany({
+      where: excludeId ? { id: { not: excludeId } } : {},
+      select: { nombre: true },
+    });
+    return names.some(
+      (row) => parkingNameKey(row.nombre) === parkingNameKey(nombre),
+    );
+  }
+  async actualizarNombre(
+    id: string,
+    nombre: string,
+  ): Promise<EstacionamientoWithRelations> {
+    nombre = cleanParkingName(nombre);
+    if (await this.existsNombre(nombre, id))
+      throw new ConflictException(DUPLICATE_PARKING_NAME);
+    return this.prisma.estacionamiento.update({
+      where: { id },
+      data: { nombre },
+      include: ESTACIONAMIENTO_INCLUDES,
+    });
+  }
   async findAsignadoOperador(userId: string) {
     return this.prisma.estacionamiento.findFirst({
       where: { operadores: { some: { id: userId } } },
@@ -53,7 +86,12 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
   }
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: CreateEstacionamientoData): Promise<EstacionamientoWithRelations> {
+  async create(
+    data: CreateEstacionamientoData,
+  ): Promise<EstacionamientoWithRelations> {
+    data = { ...data, nombre: cleanParkingName(data.nombre) };
+    if (await this.existsNombre(data.nombre))
+      throw new ConflictException(DUPLICATE_PARKING_NAME);
     return this.prisma.$transaction(async (tx) => {
       // 1. Crear el estacionamiento base con sus fotos
       const estacionamiento = await tx.estacionamiento.create({
@@ -106,7 +144,9 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
     });
   }
 
-  async findByTenantId(tenantId: string): Promise<EstacionamientoWithRelations | null> {
+  async findByTenantId(
+    tenantId: string,
+  ): Promise<EstacionamientoWithRelations | null> {
     return this.prisma.estacionamiento.findUnique({
       where: { tenantId },
       include: ESTACIONAMIENTO_INCLUDES,
@@ -120,7 +160,9 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
     });
   }
 
-  async findAll(estado?: EstadoEstacionamiento): Promise<EstacionamientoWithRelations[]> {
+  async findAll(
+    estado?: EstadoEstacionamiento,
+  ): Promise<EstacionamientoWithRelations[]> {
     return this.prisma.estacionamiento.findMany({
       where: estado ? { estado } : undefined,
       orderBy: { createdAt: 'desc' },
@@ -175,7 +217,8 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
       data: {
         estado,
         motivoRechazo: motivoRechazo !== undefined ? motivoRechazo : undefined,
-        fechaAprobacion: fechaAprobacion !== undefined ? fechaAprobacion : undefined,
+        fechaAprobacion:
+          fechaAprobacion !== undefined ? fechaAprobacion : undefined,
       },
       include: ESTACIONAMIENTO_INCLUDES,
     });
@@ -236,12 +279,14 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
     });
   }
 
-  async findHorariosByTenantId(tenantId: string): Promise<{
-    id: string;
-    dia: DiaSemana;
-    horaInicio: string;
-    horaCierre: string;
-  }[]> {
+  async findHorariosByTenantId(tenantId: string): Promise<
+    {
+      id: string;
+      dia: DiaSemana;
+      horaInicio: string;
+      horaCierre: string;
+    }[]
+  > {
     return this.prisma.horario.findMany({
       where: { tenantId },
       orderBy: { createdAt: 'asc' },
@@ -261,12 +306,14 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
       horaInicio: string;
       horaCierre: string;
     }[],
-  ): Promise<{
-    id: string;
-    dia: DiaSemana;
-    horaInicio: string;
-    horaCierre: string;
-  }[]> {
+  ): Promise<
+    {
+      id: string;
+      dia: DiaSemana;
+      horaInicio: string;
+      horaCierre: string;
+    }[]
+  > {
     return this.prisma.$transaction(async (tx) => {
       // 1. Si el tenant ya tiene estacionamiento asociado
       const estacionamiento = await tx.estacionamiento.findUnique({
@@ -337,7 +384,9 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
 
   async findFotoById(
     fotoId: string,
-  ): Promise<(FotoEstacionamiento & { estacionamiento: { tenantId: string } }) | null> {
+  ): Promise<
+    (FotoEstacionamiento & { estacionamiento: { tenantId: string } }) | null
+  > {
     return this.prisma.fotoEstacionamiento.findUnique({
       where: { id: fotoId },
       include: {
@@ -355,8 +404,15 @@ export class PrismaEstacionamientoRepository implements EstacionamientoRepositor
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.estacionamiento.delete({
-      where: { id },
-    });
+    return deletePreservingHistory(
+      this.prisma,
+      'estacionamiento',
+      id,
+      async (tx) => {
+        await tx.estacionamiento.delete({
+          where: { id },
+        });
+      },
+    );
   }
 }

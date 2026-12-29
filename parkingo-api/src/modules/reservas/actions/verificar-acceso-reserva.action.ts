@@ -3,8 +3,10 @@ import {
   Injectable,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EstadoReserva } from '@prisma/client';
+import { ReservaVencimientoPolicy } from '../domain/reserva-vencimiento.policy.js';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
 import { ReservaRepository } from '../repositories/reserva.repository.js';
 import { QrTokenUtil } from '../utils/qr-token.util.js';
@@ -18,6 +20,7 @@ export class VerificarAccesoReservaAction {
   constructor(
     private readonly reservaRepo: ReservaRepository,
     private readonly prisma: PrismaService,
+    @Optional() private readonly vencimiento: ReservaVencimientoPolicy = new ReservaVencimientoPolicy(),
   ) {}
 
   async execute(
@@ -89,6 +92,9 @@ export class VerificarAccesoReservaAction {
       };
     }
 
+    if (this.vencimiento.estaVencida(reserva)) {
+      return { valido: false, mensaje: 'La reserva está vencida. No permite nuevos pagos ni ingresos.' };
+    }
     // 3. Evaluar el estado de la reserva y el método de pago
     const primerDetalle = dto.detalleReservacionId
       ? reserva.detalles.find((d) => d.id === dto.detalleReservacionId)
@@ -96,7 +102,10 @@ export class VerificarAccesoReservaAction {
     if (!primerDetalle) {
       return { valido: false, mensaje: 'La plaza no pertenece a la reserva o ya se registraron todas las salidas.' };
     }
-    const primerPago = reserva.pagos && reserva.pagos.length > 0 ? reserva.pagos[0] : null;
+    if (!primerDetalle.movimientos?.some(movimiento => movimiento.tipoMovimiento === 'ENTRADA') && new Date(primerDetalle.finReserva).getTime() <= Date.now()) {
+      return { valido: false, mensaje: 'El horario de ingreso de esta plaza ya venció.' };
+    }
+    const primerPago = reserva.pagos?.find(pago => pago.estado === 'COMPLETADO') ?? reserva.pagos?.[0] ?? null;
     const metodoPago = (primerPago?.metodoPago ||
       (reserva.qrToken?.startsWith('PARKINGO:PROTECTED_PENDING_PAYMENT:') ? 'QR' : 'EFECTIVO')) as 'EFECTIVO' | 'QR';
 
@@ -184,7 +193,7 @@ export class VerificarAccesoReservaAction {
       return {
         ...baseResponse,
         valido: false,
-        mensaje: 'El cliente seleccionó Pago Digital QR pero aún no ha realizado la transferencia.',
+        mensaje: 'El pago QR está pendiente de revisión manual por el operador. Comprueba el abono y confirma el pago desde Reservas antes de permitir el ingreso.',
         requiereCobroEfectivo: false,
       };
     }

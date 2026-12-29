@@ -101,6 +101,7 @@ export type ReservacionConRelaciones = Reservacion & {
 };
 
 export interface RegistrarPagoData {
+  operadorId?: string;
   monto: number;
   metodoPago: string;
   fechaPago?: Date;

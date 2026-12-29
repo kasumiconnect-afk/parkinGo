@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
   IsInt,
+  IsDateString,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsPositive,
@@ -25,6 +27,8 @@ export class CotizarServicioExtraItemDto {
 }
 
 export class CotizarEspacioItemDto {
+  @ApiPropertyOptional({description:'Fecha de ingreso prevista; por defecto, ahora'})
+  @IsOptional() @IsDateString() inicioReserva?: string;
   @ApiProperty({ description: 'ID del espacio de parqueo a reservar' })
   @IsUUID('4', { message: 'El espacioId debe ser un UUID válido' })
   @IsNotEmpty({ message: 'El espacioId es obligatorio' })
@@ -51,6 +55,10 @@ export class CotizarEspacioItemDto {
 }
 
 export class CotizarReservaDto {
+  @ApiPropertyOptional({ enum: ['HORA', 'DIA'], default: 'HORA' })
+  @IsOptional()
+  @IsIn(['HORA', 'DIA'])
+  modalidad?: 'HORA' | 'DIA' = 'HORA';
   @ApiProperty({ description: 'ID del estacionamiento' })
   @IsUUID('4', { message: 'El estacionamientoId debe ser un UUID válido' })
   @IsNotEmpty({ message: 'El estacionamientoId es obligatorio' })

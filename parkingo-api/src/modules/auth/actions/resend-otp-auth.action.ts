@@ -1,5 +1,5 @@
 // src/modules/auth/actions/resend-otp-auth.action.ts
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { MailerService } from '../../mailer/mailer.service.js';
 import { UsuarioRepository } from '../../usuarios/repositories/usuario.repository.js';
 import { ResendOtpDto } from '../dto/resend-otp.dto.js';
@@ -52,7 +52,8 @@ export class ResendOtpAuthAction {
         await this.tokenRepository.create(user.id, codeHash, expiresAt);
 
         // 5. Enviar correo transaccional
-        await this.mailerService.sendOtpVerificationEmail(user.email, user.firstName, otpCode);
+        const sent = await this.mailerService.sendOtpVerificationEmail(user.email, user.firstName, otpCode);
+        if (!sent) throw new ServiceUnavailableException('No se pudo enviar el correo de verificación. Intenta nuevamente más tarde.');
 
         return {
             success: true,

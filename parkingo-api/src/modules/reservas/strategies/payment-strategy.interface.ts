@@ -15,9 +15,13 @@ export interface InicioPagoResult {
   metodoPago: MetodoPagoTipo;
   requiereAccionCliente: boolean;
   qrData?: {
-    qrTextoPayload: string;
+    imagenUrl: string;
+    banco: string;
+    titular: string;
+    validoHasta: string;
     expiraEn: string;
   };
+  confirmacionManual?: boolean;
   instrucciones?: string;
 }
 
@@ -29,6 +33,7 @@ export interface ConfirmarPagoParams {
   montoEntregado?: number;
   referenciaExterna?: string;
   notas?: string;
+  confirmadoManualmente?: boolean;
 }
 
 export interface ResultadoPago {

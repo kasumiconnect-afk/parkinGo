@@ -17,6 +17,9 @@ import {
 import { QrTokenUtil } from '../utils/qr-token.util.js';
 import { EspaciosRealtimeService } from '../../realtime/services/espacios-realtime.service.js';
 import { EspacioMapper } from '../../estacionamientos/mappers/espacio.mapper.js';
+import { ReservaTarifaPolicy } from '../domain/reserva-tarifa.policy.js';
+import { randomUUID } from 'node:crypto';
+import { validarIngreso } from '../domain/reserva-horario.policy.js';
 
 @Injectable()
 export class CrearReservaAction {
@@ -63,6 +66,7 @@ export class CrearReservaAction {
       where: { id: dto.estacionamientoId },
       include: {
         tarifas: { where: { estado: 'ACTIVO' } },
+        horarios: { include: { horario: true } },
         serviciosExtras: { where: { activo: true } },
       },
     });
@@ -74,6 +78,9 @@ export class CrearReservaAction {
     }
 
     // Si es operador, validar que pertenezca a este estacionamiento
+    if (estacionamiento.estado !== 'APROBADO') {
+      throw new BadRequestException('Solo se puede reservar en un parqueo aprobado.');
+    }
     if (role === 'PARKING_OPERATOR') {
       const operadorUser = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -96,10 +103,15 @@ export class CrearReservaAction {
     }
 
     // Validar espacios e intervalos
+    const vehiculosIds = [...new Set(dto.espacios.flatMap(item => item.vehiculoId ? [item.vehiculoId] : []))];
+    if (vehiculosIds.length) {
+      const propios = await this.prisma.vehiculo.count({ where: { id: { in: vehiculosIds }, propietarioId: clienteId } });
+      if (propios !== vehiculosIds.length) throw new BadRequestException('Los vehículos seleccionados deben pertenecer al conductor de la reserva.');
+    }
     const ahora = new Date();
-    const tarifaBaseHora =
-      estacionamiento.tarifas.find((t) => t.modalidad === 'HORA')?.monto ?? 10;
-    const tarifaId = estacionamiento.tarifas.find((t) => t.modalidad === 'HORA')?.id;
+    const modalidad = ReservaTarifaPolicy.modalidad(dto.modalidad);
+    const tarifa = ReservaTarifaPolicy.seleccionar(estacionamiento.tarifas, modalidad);
+    const tarifaId = tarifa.id;
 
     const espaciosDb = await this.prisma.espacio.findMany({
       where: {
@@ -115,6 +127,9 @@ export class CrearReservaAction {
     }
 
     const espaciosMap = new Map(espaciosDb.map((e) => [e.id, e]));
+    if (espaciosDb.some(espacio => espacio.estado === 'MANTENIMIENTO' || espacio.estado === 'OCUPADO')) {
+      throw new ConflictException('Una plaza está ocupada o en mantenimiento. Selecciona otra plaza.');
+    }
     const extrasMap = new Map(
       estacionamiento.serviciosExtras.map((s) => [s.id, s]),
     );
@@ -153,10 +168,12 @@ export class CrearReservaAction {
           `La fecha de inicio debe ser anterior a la fecha de fin en el espacio "${espacioDb.codigoEspacio}"`,
         );
       }
+      if (fin <= ahora) throw new BadRequestException('El período de reserva ya terminó. Selecciona fechas vigentes.');
+      validarIngreso(estacionamiento.horarios.map(h=>h.horario),inicio,ahora);
 
       // Duración en horas con fracción
       const duracionMs = fin.getTime() - inicio.getTime();
-      const duracionHoras = Math.max(0.5, Math.ceil((duracionMs / (1000 * 60 * 60)) * 10) / 10);
+      const duracionHoras = ReservaTarifaPolicy.duracion(duracionMs / (1000 * 60 * 60), modalidad);
 
       // Chequeo de colisión en intervalo [inicio, fin) para este espacio
       const colisiones = await this.reservaRepo.verificarColisionEspacios(
@@ -190,8 +207,9 @@ export class CrearReservaAction {
       espaciosEnsamblaje.push({
         espacioId: espacioDb.id,
         codigoEspacio: espacioDb.codigoEspacio,
-        precioBaseUnitario: tarifaBaseHora,
+        precioBaseUnitario: tarifa.monto,
         duracionHoras,
+        modalidad,
         extras: extrasValidados,
       });
     }
@@ -223,7 +241,7 @@ export class CrearReservaAction {
 
     // Generar código de reserva y QR token según el método de pago
     const añoActual = ahora.getFullYear();
-    const correlativo = Math.floor(1000 + Math.random() * 9000);
+    const correlativo = randomUUID();
     const codigoReserva = `TKT-${añoActual}-${correlativo}`;
     const metodoPago = dto.metodoPago || 'EFECTIVO';
 
@@ -247,7 +265,7 @@ export class CrearReservaAction {
       codigoReserva,
       qrToken,
       total: desgloseBoleta.totalGeneral,
-      modalidad: dto.modalidad ?? 'HORA',
+      modalidad,
       estacionamientoId: dto.estacionamientoId,
       clienteId,
       operadorId,

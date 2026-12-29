@@ -41,34 +41,29 @@ export class MailerService {
         } else {
             this.mailFrom = 'ParkinGo <noreply@parkingo.app>';
             this.logger.warn(
-                'No se configuró SMTP_USER/PASS ni RESEND_API_KEY. Los códigos OTP se imprimirán en consola para desarrollo.',
+                'No se configuró un proveedor de correo. Los mensajes no podrán enviarse.',
             );
         }
     }
 
     async sendOtpVerificationEmail(to: string, name: string, otpCode: string): Promise<boolean> {
         const subject = `${otpCode} es tu código de verificación de ParkinGo`;
-        const html = this.buildOtpEmailTemplate(name, otpCode);
-
-        // Registro visual en consola para depuración ágil
-        this.logger.log(`====================================================`);
-        this.logger.log(`📧 [CÓDIGO OTP] Para: ${to} | Código: [ ${otpCode} ]`);
-        this.logger.log(`====================================================`);
+        const html = this.buildOtpEmailTemplate(this.escapeHtml(name), otpCode);
 
         // Caso A: Envío vía SMTP (Gmail o servidor de correo propio)
         if (this.nodemailerTransporter) {
             try {
-                await this.nodemailerTransporter.sendMail({
+                const result = await this.nodemailerTransporter.sendMail({
                     from: this.mailFrom,
                     to,
                     subject,
                     html,
                 });
+                if (!Array.isArray(result.accepted) || result.accepted.length === 0) return false;
                 this.logger.log(`Correo enviado exitosamente vía SMTP a ${to}`);
                 return true;
-            } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : 'Error desconocido';
-                this.logger.error(`Error al enviar correo vía SMTP a ${to}: ${message}`);
+            } catch {
+                this.logger.error('No se pudo enviar el correo de verificación vía SMTP.');
                 return false;
             }
         }
@@ -84,21 +79,19 @@ export class MailerService {
                 });
 
                 if (error) {
-                    this.logger.error(`Error al enviar correo vía Resend a ${to}: ${error.message}`);
+                    this.logger.error('No se pudo enviar el correo de verificación vía Resend.');
                     return false;
                 }
 
                 this.logger.log(`Correo enviado exitosamente vía Resend a ${to}`);
                 return true;
-            } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : 'Error desconocido';
-                this.logger.error(`Excepción en despacho Resend a ${to}: ${message}`);
+            } catch {
+                this.logger.error('No se pudo enviar el correo de verificación vía Resend.');
                 return false;
             }
         }
 
-        // Caso C: Fallback a consola de desarrollo
-        return true;
+        return false;
     }
 
     private buildOtpEmailTemplate(name: string, otp: string): string {
@@ -172,15 +165,18 @@ export class MailerService {
         to: string,
         name: string,
         tempPassword: string,
-        loginUrl: string = 'http://localhost:5173/auth?mode=login'
+        loginUrl?: string
     ): Promise<boolean> {
         const subject = `¡Bienvenido a ParkinGo! Credenciales de Operador de Garita`;
-        const html = this.buildOperatorWelcomeEmailTemplate(name, tempPassword, loginUrl);
-
-        // Registro visual en consola para depuración ágil
-        this.logger.log(`====================================================`);
-        this.logger.log(`📧 [BIENVENIDA OPERADOR] Para: ${to} | Clave Temporal: [ ${tempPassword} ]`);
-        this.logger.log(`====================================================`);
+        const origin = this.configService.get<string>('PASSWORD_RESET_FRONTEND_URL')
+            || this.configService.get<string>('FRONTEND_ORIGINS')?.split(',')[0]?.trim()
+            || 'http://localhost:5173';
+        const effectiveLoginUrl = loginUrl || new URL('/auth?mode=login', origin).toString();
+        const html = this.buildOperatorWelcomeEmailTemplate(
+            this.escapeHtml(name),
+            this.escapeHtml(tempPassword),
+            this.escapeHtml(effectiveLoginUrl),
+        );
 
         // Caso A: Envío vía SMTP
         if (this.nodemailerTransporter) {
@@ -194,8 +190,7 @@ export class MailerService {
                 this.logger.log(`Correo de bienvenida enviado exitosamente vía SMTP a ${to}`);
                 return true;
             } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : 'Error desconocido';
-                this.logger.error(`Error al enviar bienvenida vía SMTP a ${to}: ${message}`);
+                this.logger.error(`Error al enviar bienvenida vía SMTP a ${to}.`);
                 return false;
             }
         }
@@ -211,15 +206,14 @@ export class MailerService {
                 });
 
                 if (error) {
-                    this.logger.error(`Error al enviar bienvenida vía Resend a ${to}: ${error.message}`);
+                    this.logger.error(`Error al enviar bienvenida vía Resend a ${to}.`);
                     return false;
                 }
 
                 this.logger.log(`Correo de bienvenida enviado exitosamente vía Resend a ${to}`);
                 return true;
             } catch (err: unknown) {
-                const message = err instanceof Error ? err.message : 'Error desconocido';
-                this.logger.error(`Excepción en bienvenida Resend a ${to}: ${message}`);
+                this.logger.error(`Excepción en bienvenida Resend a ${to}.`);
                 return false;
             }
         }
@@ -538,6 +532,26 @@ export class MailerService {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    async sendPasswordResetEmail(to: string, name: string, link: string): Promise<boolean> {
+        const subject = 'Recupera tu contraseña de ParkinGo';
+        const text = `Hola ${name}. Para cambiar tu contraseña de ParkinGo abre este enlace: ${link}\nVence en 15 minutos y deja de funcionar cuando cambias la contraseña. Si no lo solicitaste, ignora este correo. Nunca compartas el enlace.`;
+        const html = `<html lang="es"><body style="font-family:Arial,sans-serif;background:#F7F8F4;color:#17211B;padding:24px"><main style="max-width:560px;margin:auto;background:#FFFFFF;padding:24px;border-radius:12px"><h1 style="color:#063D25">ParkinGo</h1><h2>Recupera tu contraseña</h2><p>Hola, ${this.escapeHtml(name)}.</p><p>Recibimos una solicitud para cambiar tu contraseña.</p><p><a href="${this.escapeHtml(link)}" style="display:inline-block;padding:14px;background:#006D36;color:#FFFFFF;border-radius:8px">Cambiar mi contraseña</a></p><p>El enlace vence en <strong>15 minutos</strong> y deja de funcionar cuando cambias la contraseña.</p><p>Si no hiciste esta solicitud, ignora el correo. Tu contraseña no cambiará. Nunca compartas este enlace.</p></main></body></html>`;
+        try {
+            if (this.nodemailerTransporter) {
+                const result = await this.nodemailerTransporter.sendMail({ from: this.mailFrom, to, subject, text, html });
+                return Array.isArray(result.accepted) && result.accepted.length > 0;
+            }
+            if (this.resendClient) {
+                const result = await this.resendClient.emails.send({ from: this.mailFrom, to: [to], subject, text, html });
+                return !result.error;
+            }
+        } catch {
+            this.logger.error('No se pudo enviar el correo de recuperación de contraseña.');
+        }
+        // Sin proveedor no se imprime el enlace ni se simula entrega.
+        return false;
     }
 
     private buildParkingRejectionEmailTemplate(

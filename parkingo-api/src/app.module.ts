@@ -15,11 +15,12 @@ import { ReservasModule } from './modules/reservas/reservas.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { validateEnvironment } from './configuration/environment.js';
 
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     RolesModule,
     UsuariosModule,
     AuthModule,

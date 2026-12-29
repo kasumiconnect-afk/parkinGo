@@ -1,3 +1,4 @@
+import { deletePreservingHistory } from '../../../database/prisma/reservation-history.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Tenant, TenantStatus } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service.js';
@@ -98,7 +99,7 @@ export class PrismaTenantRepository implements TenantRepository {
       ciudad?: string;
       latitud?: number;
       longitud?: number;
-    }
+    },
   ): Promise<TenantWithUser> {
     const existing = await this.prisma.tenant.findUnique({ where: { id } });
     if (!existing) {
@@ -116,7 +117,10 @@ export class PrismaTenantRepository implements TenantRepository {
     });
   }
 
-  async updateStatus(id: string, estado: TenantStatus): Promise<TenantWithUser> {
+  async updateStatus(
+    id: string,
+    estado: TenantStatus,
+  ): Promise<TenantWithUser> {
     const existing = await this.prisma.tenant.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Tenant con ID ${id} no encontrado.`);
@@ -134,13 +138,10 @@ export class PrismaTenantRepository implements TenantRepository {
   }
 
   async delete(id: string): Promise<Tenant> {
-    const existing = await this.prisma.tenant.findUnique({ where: { id } });
-    if (!existing) {
-      throw new NotFoundException(`Tenant con ID ${id} no encontrado.`);
-    }
-
-    return this.prisma.tenant.delete({
-      where: { id },
+    return deletePreservingHistory(this.prisma, 'tenant', id, async (tx) => {
+      return tx.tenant.delete({
+        where: { id },
+      });
     });
   }
 }

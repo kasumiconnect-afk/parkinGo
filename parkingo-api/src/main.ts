@@ -7,7 +7,7 @@ import { AppModule } from './app.module.js';
 import { PrismaClientExceptionFilter } from './common/filters/prisma-client-exception.filter.js';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { RoleRepository } from './modules/roles/repositories/role.repository.js';
+import { VerificationDocumentMiddleware } from './modules/auth/middleware/verification-document.middleware.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -36,50 +36,14 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   });
 
-  // Proteger el acceso directo a documentos sensibles de verificación (/uploads/verification_documents)
-  const jwtService = app.get(JwtService);
-  const roleRepository = app.get(RoleRepository);
-  app.use('/uploads/verification_documents', async (req: Request, res: Response, next: NextFunction) => {
-    if (req.method === 'OPTIONS') {
-      return next();
-    }
-
-    const authHeader = req.headers.authorization;
-    const queryToken = typeof req.query?.token === 'string' ? req.query.token : undefined;
-    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : queryToken;
-
-    if (!bearerToken) {
-      res.status(401).json({ statusCode: 401, message: 'Autenticación requerida para acceder a documentos de verificación.' });
-      return;
-    }
-
-    try {
-      const payload = await jwtService.verifyAsync<{ sub: string; roleId: string; roleName?: string }>(bearerToken);
-      let roleName = payload.roleName;
-      if (!roleName && payload.roleId) {
-        const role = await roleRepository.findById(payload.roleId);
-        roleName = role?.name;
-      }
-
-      const normalizedRole = (roleName ?? '').toUpperCase();
-      const isAdmin = normalizedRole === 'SUPER_ADMIN' || normalizedRole === 'GENERAL_ADMIN';
-      const isDocumentOwner = Boolean(payload.sub && req.path.includes(payload.sub));
-
-      if (!isAdmin && !isDocumentOwner) {
-        res.status(403).json({ statusCode: 403, message: 'No tienes permisos para acceder a este documento de verificación.' });
-        return;
-      }
-
-      next();
-    } catch {
-      res.status(401).json({ statusCode: 401, message: 'Token inválido o expirado para consultar el documento.' });
-    }
-  });
-
-  // Servir archivos estáticos subidos (fotos de estacionamientos, planos de croquis y documentos protegidos)
-  app.useStaticAssets(path.join(process.cwd(), 'uploads'), {
-    prefix: '/uploads',
-  });
+  const privateDocuments = app.get(VerificationDocumentMiddleware);
+  app.use('/uploads/verification_documents', privateDocuments.use.bind(privateDocuments));
+  // Servir únicamente directorios públicos. Nunca exponer la raíz que contiene documentos privados.
+  for (const directory of ['estacionamientos', 'croquis', 'payment_qr']) {
+    app.useStaticAssets(path.join(process.cwd(), 'uploads', directory), {
+      prefix: '/uploads/' + directory,
+    });
+  }
 
   // Habilitar validaciones globales usando class-validator
   app.useGlobalPipes(new ValidationPipe({

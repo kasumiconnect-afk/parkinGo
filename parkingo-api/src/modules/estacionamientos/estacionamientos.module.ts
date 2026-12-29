@@ -1,3 +1,5 @@
+import { ActualizarNombreAction } from './actions/actualizar-nombre.action.js';
+import { ImageUploadService } from './services/image-upload.service.js';
 import { Module } from '@nestjs/common';
 import { GetEstacionamientoAsignadoAction } from './actions/get-estacionamiento-asignado.action.js';
 import { OperadorEstacionamientoController } from './controllers/operador-estacionamiento.controller.js';
@@ -90,6 +92,8 @@ import { EstacionamientoProvisioningContext } from './strategies/estacionamiento
     EstacionamientoOperadoresController,
   ],
   providers: [
+    ActualizarNombreAction,
+    ImageUploadService,
     GetEstacionamientoAsignadoAction,
     ListarCatalogoPublicoAction,
     {
@@ -175,4 +179,3 @@ import { EstacionamientoProvisioningContext } from './strategies/estacionamiento
   ],
 })
 export class EstacionamientosModule {}
-

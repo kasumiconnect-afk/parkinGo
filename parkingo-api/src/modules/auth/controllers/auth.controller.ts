@@ -40,6 +40,9 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
 import { RolesGuard } from '../guards/roles.guard.js';
 
 import type { UploadedDocumentFile } from '../strategies/verification/user-verification-strategy.interface.js';
+import { RequestPasswordResetAction } from '../actions/request-password-reset.action.js';
+import { ResetPasswordAction } from '../actions/reset-password.action.js';
+import { RequestPasswordResetDto, ResetPasswordDto } from '../dto/password-recovery.dto.js';
 
 interface AuthenticatedUser {
     userId: string;
@@ -60,7 +63,25 @@ export class AuthController {
         private readonly enableTwoFactorAuthAction: EnableTwoFactorAuthAction,
         private readonly verifyTwoFactorLoginAction: VerifyTwoFactorLoginAction,
         private readonly disableTwoFactorAuthAction: DisableTwoFactorAuthAction,
+        private readonly requestPasswordResetAction: RequestPasswordResetAction,
+        private readonly resetPasswordAction: ResetPasswordAction,
     ) {}
+
+    @Post('forgot-password')
+    @HttpCode(HttpStatus.OK)
+    @Throttle({ default: { limit: 3, ttl: 60000 } })
+    @ApiOperation({ summary: 'Solicitar enlace temporal de recuperación', description: 'Respuesta genérica; solo envía a cuentas activas y verificadas. El enlace no inicia sesión.' })
+    requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+        return this.requestPasswordResetAction.execute(dto);
+    }
+
+    @Post('reset-password')
+    @HttpCode(HttpStatus.OK)
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
+    @ApiOperation({ summary: 'Cambiar contraseña mediante enlace de 15 minutos y un solo uso' })
+    resetPassword(@Body() dto: ResetPasswordDto) {
+        return this.resetPasswordAction.execute(dto);
+    }
 
     @ApiOperation({
         summary: 'Registrar un nuevo usuario',
@@ -74,7 +95,7 @@ export class AuthController {
     @ApiBody({ type: RegisterAuthDto })
     @Throttle({ default: { limit: 5, ttl: 60000 } })
     @HttpCode(HttpStatus.CREATED)
-    @UseInterceptors(FileInterceptor('document'))
+    @UseInterceptors(FileInterceptor('document', { limits: { fileSize: 10 * 1024 * 1024 } }))
     @Post('register')
     register(
         @Body() dto: RegisterAuthDto,

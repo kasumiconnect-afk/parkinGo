@@ -1,4 +1,5 @@
-import { Injectable, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, Optional, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { ReservaVencimientoPolicy } from '../domain/reserva-vencimiento.policy.js';
 import {
   Prisma,
   EstadoReserva,
@@ -17,7 +18,7 @@ import {
 
 @Injectable()
 export class PrismaReservaRepository implements ReservaRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly vencimiento: ReservaVencimientoPolicy = new ReservaVencimientoPolicy()) {}
 
   private readonly includeRelaciones = {
     estacionamiento: {
@@ -153,7 +154,14 @@ export class PrismaReservaRepository implements ReservaRepository {
       if (ids.length !== data.detalles.length || !ids.length) {
         throw new BadRequestException('Selecciona plazas distintas para la reserva.');
       }
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM espacios WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`);
+      const bloqueadas = await tx.$queryRaw<Array<{ id: string; estado: string }>>(Prisma.sql`SELECT id, estado FROM espacios WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`);
+      if (bloqueadas.some(espacio => espacio.estado === 'MANTENIMIENTO' || espacio.estado === 'OCUPADO')) {
+        throw new ConflictException('Una plaza está ocupada o en mantenimiento. Selecciona otra plaza.');
+      }
+      const vehiculosIds = [...new Set(data.detalles.flatMap(detalle => detalle.vehiculoId ? [detalle.vehiculoId] : []))];
+      if (vehiculosIds.length && await tx.vehiculo.count({ where: { id: { in: vehiculosIds }, propietarioId: data.clienteId } }) !== vehiculosIds.length) {
+        throw new BadRequestException('Los vehículos seleccionados deben pertenecer al conductor de la reserva.');
+      }
       for (const detalle of data.detalles) {
         const colision = await tx.detalleReservacion.findFirst({
           where: {
@@ -332,10 +340,13 @@ export class PrismaReservaRepository implements ReservaRepository {
   ): Promise<ReservacionConRelaciones> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM reservaciones WHERE id = ${id} FOR UPDATE`;
-      const actual = await tx.reservacion.findUnique({ where: { id } });
+      const actual = await tx.reservacion.findUnique({ where: { id }, include: { pagos: true, detalles: { include: { movimientos: true } } } });
       if (!actual) throw new NotFoundException('Reserva no encontrada');
       if (actual.estado !== EstadoReserva.PENDIENTE_PAGO) {
         throw new BadRequestException('El pago ya fue registrado o la reserva dejó de estar pendiente.');
+      }
+      if (this.vencimiento.estaVencida(actual)) {
+        throw new BadRequestException('La reserva venció. No es posible confirmar el pago; crea una nueva reserva.');
       }
       // 1. Crear el pago asociado
       await tx.pago.create({
@@ -353,6 +364,7 @@ export class PrismaReservaRepository implements ReservaRepository {
         where: { id },
         data: {
           estado: EstadoReserva.CONFIRMADA,
+          ...(data.operadorId ? { operadorId: data.operadorId } : {}),
           ...(data.qrToken ? { qrToken: data.qrToken } : {}),
         },
         include: this.includeRelaciones,
@@ -381,6 +393,9 @@ export class PrismaReservaRepository implements ReservaRepository {
       if (!detalle) throw new NotFoundException('La plaza no pertenece a esta reserva');
       if (actual.estado !== EstadoReserva.CONFIRMADA && actual.estado !== EstadoReserva.EN_CURSO) {
         throw new BadRequestException('La reserva debe estar pagada y habilitada para registrar movimientos.');
+      }
+      if (tipoMovimiento === 'ENTRADA' && (this.vencimiento.estaVencida(actual) || new Date(detalle.finReserva).getTime() <= Date.now())) {
+        throw new BadRequestException('El horario de ingreso de esta reserva ya venció.');
       }
       const entrada = detalle.movimientos.some((m) => m.tipoMovimiento === 'ENTRADA');
       const salida = detalle.movimientos.some((m) => m.tipoMovimiento === 'SALIDA');

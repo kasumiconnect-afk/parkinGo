@@ -45,36 +45,16 @@ export class ConfirmarPagoReservaAction {
       );
     }
 
-    // Regla de Negocio: Validar autorización según el método de pago
-    if (dto.metodoPago === 'EFECTIVO') {
-      const estacionamiento = await this.prisma.estacionamiento.findUnique({
-        where: { id: reserva.estacionamientoId },
-        include: {
-          tenant: true,
-          operadores: { select: { id: true } },
-        },
-      });
-
-      if (!estacionamiento) {
-        throw new NotFoundException('El estacionamiento asociado a la reserva no existe');
-      }
-
-      const esDuenio = estacionamiento.tenant.usuarioId === userId;
-      const esOperadorAsignado = estacionamiento.operadores.some((op) => op.id === userId);
-
-      if (!esDuenio && !esOperadorAsignado && role !== 'SUPER_ADMIN') {
-        throw new ForbiddenException(
-          'Solo el operador asignado o el anfitrión dueño del estacionamiento pueden registrar cobros en efectivo.',
-        );
-      }
-    } else if (dto.metodoPago === 'QR') {
-      // Para QR: Puede confirmarlo el propio cliente (conductor) tras escanear, o un webhook/operador
-      const esClienteDuenio = reserva.clienteId === userId;
-      const esPersonal = ['PARKING_OPERATOR', 'OPERATOR', 'HOST', 'PARKING_ADMIN', 'SUPER_ADMIN'].includes(role);
-      if (!esClienteDuenio && !esPersonal) {
-        throw new ForbiddenException('No tienes autorización para confirmar el pago de esta reserva.');
-      }
-    }
+    // El cobro manual de ambos métodos pertenece al personal de este parqueo.
+    const allowedRole = ['PARKING_OPERATOR', 'HOST', 'PARKING_ADMIN', 'SUPER_ADMIN'].includes(role);
+    if (!allowedRole) throw new ForbiddenException('Solo el personal autorizado del parqueo puede confirmar pagos.');
+    const estacionamiento = await this.prisma.estacionamiento.findUnique({
+      where: { id: reserva.estacionamientoId }, include: { tenant: true, operadores: { select: { id: true } } },
+    });
+    if (!estacionamiento) throw new NotFoundException('El parqueo asociado a la reserva no existe.');
+    const esDuenio = ['HOST', 'PARKING_ADMIN'].includes(role) && estacionamiento.tenant.usuarioId === userId;
+    const esOperador = role === 'PARKING_OPERATOR' && estacionamiento.operadores.some(op => op.id === userId);
+    if (!esDuenio && !esOperador && role !== 'SUPER_ADMIN') throw new ForbiddenException('No puedes confirmar pagos de otro parqueo.');
 
     // Resolver y ejecutar la estrategia de pago elegida
     const strategy = this.paymentStrategyResolver.resolve(dto.metodoPago);
@@ -86,6 +66,7 @@ export class ConfirmarPagoReservaAction {
       montoEntregado: dto.montoEntregado,
       referenciaExterna: dto.referenciaExterna,
       notas: dto.notas,
+      confirmadoManualmente: dto.confirmadoManualmente,
     });
 
     if (resultado.estadoPago !== 'COMPLETADO') {
@@ -93,7 +74,7 @@ export class ConfirmarPagoReservaAction {
     }
 
     // Regla de Negocio:
-    // Si el pago es por QR digital, ahora que está acreditado se genera y emite el QR definitivo de acceso
+    // Si el pago es por QR digital, después de la confirmación manual se genera y emite el QR definitivo de acceso
     let qrTokenAcceso: string | undefined;
     if (dto.metodoPago === 'QR') {
       qrTokenAcceso = QrTokenUtil.generarTokenAcceso({
@@ -110,6 +91,7 @@ export class ConfirmarPagoReservaAction {
       metodoPago: resultado.metodoPago,
       fechaPago: resultado.fechaPago,
       qrToken: qrTokenAcceso,
+      operadorId: userId,
     });
 
     return ReservaMapper.toDto(confirmada);

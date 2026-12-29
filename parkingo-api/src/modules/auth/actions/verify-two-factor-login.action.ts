@@ -5,6 +5,7 @@ import { UsuarioRepository } from '../../usuarios/repositories/usuario.repositor
 import { VerifyTwoFactorLoginDto } from '../dto/verify-two-factor-login.dto.js';
 import { LoginLockoutService } from '../services/login-lockout.service.js';
 import { TotpService } from '../services/totp.service.js';
+import { passwordVersion } from '../utils/password-version.util.js';
 
 interface TwoFactorChallengePayload {
     sub: string;
@@ -12,6 +13,7 @@ interface TwoFactorChallengePayload {
     roleId?: string;
     roleName?: string;
     scope?: string;
+    passwordVersion?: string;
 }
 
 @Injectable()
@@ -43,6 +45,9 @@ export class VerifyTwoFactorLoginAction {
         }
 
         // Verificar bloqueo temporal por cuenta (protege también contra fuerza bruta sobre TOTP)
+        if (!user.password || payload.passwordVersion !== passwordVersion(user.password)) {
+            throw new UnauthorizedException('La contraseña cambió. Inicia sesión nuevamente.');
+        }
         this.loginLockoutService.assertNotLocked(user);
 
         if (!user.isVerified || user.status !== 'ACTIVE') {
@@ -70,6 +75,7 @@ export class VerifyTwoFactorLoginAction {
         await this.loginLockoutService.resetLockout(user);
 
         const token = await this.jwtService.signAsync({
+            passwordVersion: passwordVersion(user.password),
             sub: user.id,
             email: user.email,
             roleId: user.roleId,

@@ -1,3 +1,5 @@
+import { GetDisponibilidadAction, type DisponibilidadUser } from '../actions/get-disponibilidad.action.js';
+import { DisponibilidadQueryDto, type DisponibilidadResponseDto } from '../dto/disponibilidad.dto.js';
 import {
   Controller,
   Post,
@@ -9,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  Query,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -47,6 +50,7 @@ import { RegistrarMovimientoDto } from '../dto/registrar-movimiento.dto.js';
 @Controller('reservas')
 export class ReservasController {
   constructor(
+    private readonly getDisponibilidadAction: GetDisponibilidadAction,
     private readonly cotizarAction: CotizarReservaAction,
     private readonly crearAction: CrearReservaAction,
     private readonly getMisReservasAction: GetMisReservasAction,
@@ -117,6 +121,17 @@ export class ReservasController {
     @CurrentUser() user: { id?: string; userId?: string; role?: string; roleName?: string },
   ): Promise<BoletaReservaResponseDto[]> {
     return this.getMisReservasAction.execute(user);
+  }
+
+  @Get('estacionamiento/:id/disponibilidad')
+  @Roles('PARKING_ADMIN', 'HOST', 'PARKING_OPERATOR', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Calendario diario de plazas, reservas y ocupación registrada (hora de Bolivia)' })
+  async getDisponibilidad(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: DisponibilidadQueryDto,
+    @CurrentUser() user: DisponibilidadUser,
+  ): Promise<DisponibilidadResponseDto> {
+    return this.getDisponibilidadAction.execute(id, query.fecha, user);
   }
 
   @Get('estacionamiento/:id')
@@ -208,11 +223,11 @@ export class ReservasController {
   }
 
   @Patch(':id/confirmar-pago')
-  @Roles('PARKING_OPERATOR', 'HOST', 'PARKING_ADMIN', 'SUPER_ADMIN', 'DRIVER')
+  @Roles('PARKING_OPERATOR', 'HOST', 'PARKING_ADMIN', 'SUPER_ADMIN')
   @ApiOperation({
     summary: 'Confirmar pago de una reserva (Patrón Strategy)',
     description:
-      'Para EFECTIVO: exclusivo Operador de garita o Anfitrión dueño del parqueo (transiciona a CONFIRMADA). Para QR: confirmado digitalmente tras escaneo bancario.',
+      'Para EFECTIVO: exclusivo Operador de garita o Anfitrión dueño del parqueo (transiciona a CONFIRMADA). Para QR estático: confirmado manualmente por personal autorizado tras comprobar el abono.',
   })
   @ApiParam({ name: 'id', description: 'ID de la reserva' })
   @ApiResponse({

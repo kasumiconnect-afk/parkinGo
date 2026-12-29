@@ -1,4 +1,9 @@
-import { Prisma, EstadoEstacionamiento, DiaSemana, FotoEstacionamiento } from '@prisma/client';
+import {
+  Prisma,
+  EstadoEstacionamiento,
+  DiaSemana,
+  FotoEstacionamiento,
+} from '@prisma/client';
 
 export type EstacionamientoWithRelations = Prisma.EstacionamientoGetPayload<{
   include: {
@@ -78,14 +83,27 @@ export interface CreateEstacionamientoData {
 }
 
 export abstract class EstacionamientoRepository {
-  abstract findAsignadoOperador(userId: string): Promise<{ id: string; nombre: string; direccion: string } | null>;
-  abstract create(data: CreateEstacionamientoData): Promise<EstacionamientoWithRelations>;
+  abstract existsNombre(nombre: string, excludeId?: string): Promise<boolean>;
+  abstract actualizarNombre(
+    id: string,
+    nombre: string,
+  ): Promise<EstacionamientoWithRelations>;
+  abstract findAsignadoOperador(
+    userId: string,
+  ): Promise<{ id: string; nombre: string; direccion: string } | null>;
+  abstract create(
+    data: CreateEstacionamientoData,
+  ): Promise<EstacionamientoWithRelations>;
 
-  abstract findByTenantId(tenantId: string): Promise<EstacionamientoWithRelations | null>;
+  abstract findByTenantId(
+    tenantId: string,
+  ): Promise<EstacionamientoWithRelations | null>;
 
   abstract findById(id: string): Promise<EstacionamientoWithRelations | null>;
 
-  abstract findAll(estado?: EstadoEstacionamiento): Promise<EstacionamientoWithRelations[]>;
+  abstract findAll(
+    estado?: EstadoEstacionamiento,
+  ): Promise<EstacionamientoWithRelations[]>;
 
   abstract findCatalogo(): Promise<EstacionamientoCatalogoRecord[]>;
 
@@ -105,12 +123,14 @@ export abstract class EstacionamientoRepository {
     }[],
   ): Promise<EstacionamientoWithRelations>;
 
-  abstract findHorariosByTenantId(tenantId: string): Promise<{
-    id: string;
-    dia: DiaSemana;
-    horaInicio: string;
-    horaCierre: string;
-  }[]>;
+  abstract findHorariosByTenantId(tenantId: string): Promise<
+    {
+      id: string;
+      dia: DiaSemana;
+      horaInicio: string;
+      horaCierre: string;
+    }[]
+  >;
 
   abstract actualizarHorariosTenant(
     tenantId: string,
@@ -119,12 +139,14 @@ export abstract class EstacionamientoRepository {
       horaInicio: string;
       horaCierre: string;
     }[],
-  ): Promise<{
-    id: string;
-    dia: DiaSemana;
-    horaInicio: string;
-    horaCierre: string;
-  }[]>;
+  ): Promise<
+    {
+      id: string;
+      dia: DiaSemana;
+      horaInicio: string;
+      horaCierre: string;
+    }[]
+  >;
 
   abstract agregarFotos(
     estacionamientoId: string,
@@ -133,7 +155,9 @@ export abstract class EstacionamientoRepository {
 
   abstract findFotoById(
     fotoId: string,
-  ): Promise<(FotoEstacionamiento & { estacionamiento: { tenantId: string } }) | null>;
+  ): Promise<
+    (FotoEstacionamiento & { estacionamiento: { tenantId: string } }) | null
+  >;
 
   abstract eliminarFoto(fotoId: string): Promise<FotoEstacionamiento>;
 
