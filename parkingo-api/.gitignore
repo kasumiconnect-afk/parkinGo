@@ -65,8 +65,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /src/generated/prisma
 
-# Personal verification documents are runtime data, never source code.
-/uploads/verification_documents/
+# Personal documents, photos, plans and QR files are runtime data.
+/uploads/
 
 # Database exports and private key material.
 *.dump

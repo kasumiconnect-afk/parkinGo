@@ -1,0 +1,8 @@
+
+# Deployment runtime credentials and archives
+/deploy/.private/
+/deploy/.env*
+/deploy/*.tar.gz
+
+# Runtime files belong to the local or server volume.
+/parkingo-api/uploads/
